@@ -17,3 +17,9 @@
 15. Rescheduling (SCHEDULED -> SCHEDULED) is not supported; an engineer cancels nothing, they inspect on the scheduled date.
 16. Terminal statuses are final for that row; resubmission creates a new revision row.
 17. PM and ADMIN cannot change the status of an RFI; only the contractor and the engineer can.
+18. All ids are bigserial, not UUID, so pgcrypto is not installed. The API returns them as numbers.
+19. The services set `updated_at` (and other times) from the injectable clock; there is no trigger. The database defaults are only a fallback.
+20. Every user belongs to a company: contractors to their contractor company, all other roles to the client company.
+21. The description of an RFI is optional; package, layer, range and the person who raised it are required, also for drafts.
+22. Nothing is deleted by cascade: a row that others refer to cannot be deleted.
+23. The audit log is protected against everyone who uses the app, including session settings that turn triggers off. A database owner who drops the triggers is out of scope.

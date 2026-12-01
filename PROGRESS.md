@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 7
+- **Current phase:** 8
 - **Last updated:** 2026-12-01
-- **Next step:** Phase 7 — Schema, EXCLUDE constraint, audit trigger, test DB helpers
+- **Next step:** Phase 8 — Seed data (panel set-up + realistic data + plans)
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -29,7 +29,7 @@
 - [x] Phase 6 — Shared: state machine (+ tests)
 
 **Database**
-- [ ] Phase 7 — Schema, EXCLUDE constraint, audit trigger, test DB helpers
+- [x] Phase 7 — Schema, EXCLUDE constraint, audit trigger, test DB helpers
 - [ ] Phase 8 — Seed data (panel set-up + realistic data + plans)
 
 **Backend**
@@ -278,16 +278,54 @@ Demo logins (password `demo123`): contractor1@demo.com, contractor2@demo.com, en
   - Rows created as REJECTED (leftovers) and resubmissions are new rows, not transitions: do not send them through `canTransition`.
   - PM and ADMIN have no actions.
 
+### Phase 7 — Schema, constraints, audit protection, test database
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** the full Postgres schema in 11 Knex migrations, each with a working `down()`; integration tests on a real Postgres 16; test data factories. No API endpoints.
+- **API endpoints added:** none
+- **DB changes (migrations):** every id is `bigserial`; every foreign key refuses the delete (no cascade).
+  - `001_extensions` — btree_gist
+  - `002_companies` — name (unique), type CONTRACTOR | CLIENT
+  - `003_users` — email (unique, must be lowercase), password_hash, role, company_id, active
+  - `004_packages` — code (unique), start_ch, end_ch (end > start), contractor_company_id
+  - `005_user_packages` — primary key (user_id, package_id)
+  - `006_layers` — code (unique), seq (unique), curing_hours. Empty until Phase 8
+  - `007_rfis` — rfi_no (null for drafts), revision, package_id, layer_id, ch_from, ch_to, ch_range (generated), status, the dates and people of the workflow, parent_rfi_id, version. `rfis_range_check` (to > from), unique (rfi_no, revision), `rfis_no_overlap_live` (EXCLUDE on package, layer, range for live statuses); indexes on (package, layer, status), (assigned_engineer, status), rfi_no, ch_range
+  - `008_rfi_number_seq` — primary key (package_id, layer_id), next_no
+  - `009_rfi_attachments` — rfi_id (indexed), original_name, stored_name, mime, size_bytes, uploaded_by
+  - `010_monthly_plans` — month (first of month), planned_km numeric(8,3) >= 0, unique (package, layer, month)
+  - `011_audit_log` — entity, entity_id, action, field, old_value, new_value, actor_id, request_id, at. Triggers refuse UPDATE, DELETE and TRUNCATE with "audit_log is append-only"
+- **Test DB strategy:** `globalSetup` starts one `postgres:16-alpine` container and migrates a template database. Each Jest worker has its own database; `resetDb()` replaces it with a fresh copy of the template (nothing is truncated, so the audit triggers stay untouched). A test file starts with `beforeAll(resetDb)` (or `beforeEach`) and ends with `afterAll(closeDb)`. Details in the header of `tests/helpers/testDb.js`.
+- **Factories** (`tests/helpers/factories.js`): `makeCompany`, `makeUser({ role })`, `makePackage({ start, end })`, `assignUserToPackage(user, pkg)`, `getLayer(code)`, `makeRfi({ pkg, layer, from, to, status, raisedBy })`. All return full rows; chainage as metres or "10+000"; extra fields are column names.
+- **Files added / changed:**
+  - `apps/api/src/db`: `migrations/001` to `011`, `knex.js` (type parsers); removed `migrations/.gitkeep`
+  - `apps/api/tests`: `helpers/{dbNames,factories,globalSetup,globalTeardown,testDb,useTestDb}.js`, `integration/schema.test.js`
+  - `apps/api`: `jest.integration.config.js`, `package.json` (`@testcontainers/postgresql` 11, `--passWithNoTests` removed)
+  - Root: `package-lock.json`
+- **Tests:** 51 integration tests passing, 0 failing — command used: `npm run test:e2e` (needs Docker, about 1 minute the first time). Unit tests unchanged: 494 passing — `npm test`. Both also in a `node:20` container. Seven deliberate breaks of the migrations were all caught. Four test files in parallel stay isolated (temporary files, not in the repo).
+- **How to verify manually:** `docker compose down -v && docker compose up --build`, then `docker compose exec db psql -U rfi -c "\dt"` lists 10 tables plus 2 of Knex. From the host: `npm run migrate -w @rfi/api` (needs `.env`; on the dev machine port 5434, see open issues).
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - `knex.js` returns bigint and numeric as numbers and `date` as "YYYY-MM-DD" text. `ch_range` comes back as text; use `ch_from` and `ch_to`.
+  - `ch_range` is NULL instead of an error for a reversed range, so `rfis_range_check` reports it. Stored rows always have a range.
+  - jsonb columns need `JSON.stringify` for strings and arrays (plain objects work without).
+  - The roles, statuses and company types are written out in the migrations on purpose: migrations must not change when the shared constants do. The tests compare both.
+  - Postgres codes: overlap 23P01, unique 23505, check 23514, foreign key 23503. Only the first two are mapped to HTTP errors so far.
+  - testcontainers stays on 11: version 12 needs Node 22.
+  - Factory RFI numbers start above 9000 and packages are PKG1, PKG2, ...; pass `code` when a test needs a fixed one.
+
 ---
 
 ## Open issues / TODO (running list)
 
 - Dev machine: a Windows Postgres service also listens on 5432. Docker starts without an error, but `localhost:5432` then reaches the Windows server. The containers are not affected. To reach our database from the host, set `DB_PORT=5434` and port 5434 in `DATABASE_URL` in `.env`.
 - Dev machine: the repo is inside OneDrive, which can lock files in `node_modules`.
-- `npm audit`: 19 moderate findings, all through `glob`/`minimatch` in Jest and nodemon (dev only; `npm audit fix` does not resolve them). Production dependencies: 0.
+- `npm audit`: 26 moderate findings, all in development packages (through `glob`, `minimatch` and `uuid` in Jest, nodemon and testcontainers). Production dependencies: 0.
 - Knex prints its own connection warnings as plain text next to the JSON logs (Phase 24).
 - The Docker health check writes one request log line every 10 s; leave `/health` out of the request log (Phase 24).
 - The JWT secrets have public default values in `docker-compose.yml`, so the demo starts without `.env`; a real deployment must set its own (Phase 24).
+- The API connects as the database owner, who could drop the audit triggers. For a real deployment use a second role without ownership (Phase 24).
 - PHASE_PROMPTS.md (named in the original template) is not in the repo.
 - Assumptions proposed in chat, to confirm and copy to ASSUMPTIONS.md in their phases: (a) partial approval shrinks the RFI's range to the approved part, the original stays in the audit log; (b) one revision counter per base number, leftovers R1 and R2, then resubmitting R1 gives R3; (c) the layer-below check uses merged approved ranges, EMB has no layer below; (d) overlap and layer rules are checked on submit, not for drafts.
 
