@@ -14,3 +14,6 @@
 12. Docker Compose runs the API with NODE_ENV=production and DEMO_MODE=true by default.
 13. Chainage text may have leading zeros in the km part ("012+030" is 12+030) and spaces around it, but none inside.
 14. Empty or reversed ranges (to <= from) are ignored in the interval functions; an empty range is never contained in or intersecting another one.
+15. Rescheduling (SCHEDULED -> SCHEDULED) is not supported; an engineer cancels nothing, they inspect on the scheduled date.
+16. Terminal statuses are final for that row; resubmission creates a new revision row.
+17. PM and ADMIN cannot change the status of an RFI; only the contractor and the engineer can.

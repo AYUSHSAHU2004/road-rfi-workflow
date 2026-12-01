@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 6
+- **Current phase:** 7
 - **Last updated:** 2026-12-01
-- **Next step:** Phase 6 — Shared: state machine (+ tests)
+- **Next step:** Phase 7 — Schema, EXCLUDE constraint, audit trigger, test DB helpers
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -26,7 +26,7 @@
 
 **Core logic**
 - [x] Phase 5 — Shared: chainage + intervals (+ tests)
-- [ ] Phase 6 — Shared: state machine (+ tests)
+- [x] Phase 6 — Shared: state machine (+ tests)
 
 **Database**
 - [ ] Phase 7 — Schema, EXCLUDE constraint, audit trigger, test DB helpers
@@ -71,6 +71,17 @@
 - **Concurrency:** `version` column, `UPDATE … WHERE id = ? AND version = ?` → 0 rows = 409 STALE_RFI.
 - **Audit:** `audit_log` is append-only (DB trigger blocks UPDATE/DELETE), written in the same transaction.
 - **Error shape:** `{ code, message, details }`.
+- **RFI transitions** (`packages/shared/src/stateMachine.js`); anything else is refused, and the last three statuses are final for that row:
+
+  | From | To | Role | Action |
+  | --- | --- | --- | --- |
+  | DRAFT | SUBMITTED | CONTRACTOR | submit |
+  | SUBMITTED | SCHEDULED | ENGINEER | schedule |
+  | SCHEDULED | INSPECTED | ENGINEER | inspect |
+  | INSPECTED | APPROVED | ENGINEER | approve |
+  | INSPECTED | REJECTED | ENGINEER | reject |
+  | INSPECTED | PARTLY_APPROVED | ENGINEER | partialApprove |
+
 - **Git:** the user commits and pushes himself. Give plain commands, no AI attribution lines.
 
 ---
@@ -85,7 +96,7 @@ docker compose down -v       # stop and delete all data
 npm run dev -w @rfi/api      # API only, needs .env and Postgres
 npm run dev -w @rfi/web      # web only, http://localhost:3000, proxies /api to port 4000
 npm test                     # unit tests
-npm run test:coverage        # coverage of the shared chainage and interval functions (min. 95%)
+npm run test:coverage        # coverage of the shared functions (min. 95%, state machine 100%)
 npm run test:e2e             # integration tests (needs Docker)
 ```
 
@@ -242,6 +253,30 @@ Demo logins (password `demo123`): contractor1@demo.com, contractor2@demo.com, en
   - Results never share objects with the input, and inputs are never changed.
   - `ChainageError` is not known to the API error handler yet. Parse chainage in the Zod schemas so it becomes a `VALIDATION_ERROR` per field.
   - `parseChainage` knows nothing about packages: check 0+000 to 20+000 and from < to in the API.
+
+### Phase 6 — Shared: RFI state machine
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** one pure module that decides which status changes are allowed and by which role, exported from `@rfi/shared`. No DB, Express or React.
+- **Transition table:** see "RFI transitions" in Decisions (6 transitions; APPROVED, REJECTED and PARTLY_APPROVED are final).
+- **Exported:**
+  - `TRANSITIONS` — deep-frozen map from status to `[{ to, role, action }]`
+  - `canTransition(from, to, role)` — `{ ok: true }` or `{ ok: false, code, reason }`
+  - `allowedActions(status, role)` — action names for buttons; `[]` for a final or unknown status
+  - `isLive(status)`, `isApprovedLike(status)` — true/false
+- **Error codes:** `UNKNOWN_STATUS` (checked first), `INVALID_TRANSITION` (not in the table), `FORBIDDEN_ROLE` (in the table, other role)
+- **Files added / changed:** `packages/shared`: `src/stateMachine.js`, `src/index.js`, `tests/stateMachine.test.js`, `jest.config.js` (coverage includes `stateMachine.js`, must stay 100%)
+- **API endpoints added:** none
+- **DB changes (migrations):** none
+- **Tests:** 494 passing, 0 failing (API 29, web 45, shared 420) — command used: `npm test`. All 196 from x to x role combinations are tested; exactly 6 pass. Coverage of `stateMachine.js`: 100% — command used: `npm run test:coverage`. Also clean `npm ci`, lint, tests, coverage and web build in a `node:20` container, and six deliberate bugs in the module were all caught by the tests.
+- **How to verify manually:** in `packages/shared`: `node --input-type=module -e "import { canTransition } from '@rfi/shared'; process.stdout.write(canTransition('SUBMITTED', 'APPROVED', 'ENGINEER').reason)"` prints `Cannot move an RFI from SUBMITTED to APPROVED. Allowed next: SCHEDULED.`
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - The module checks status and role only. Package membership, the version (409 STALE_RFI), the layer rule and the overlap rule are the service's job.
+  - It returns a result and does not throw; the service maps the code to an HTTP error. Suggested: `FORBIDDEN_ROLE` 403, `INVALID_TRANSITION` 409, `UNKNOWN_STATUS` 400.
+  - Rows created as REJECTED (leftovers) and resubmissions are new rows, not transitions: do not send them through `canTransition`.
+  - PM and ADMIN have no actions.
 
 ---
 
