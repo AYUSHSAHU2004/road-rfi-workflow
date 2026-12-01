@@ -83,3 +83,8 @@
 81. "Approved this week" counts RFIs approved, also in part, since Monday 00:00 IST. "Open" are submitted, scheduled and inspected RFIs; overdue are those of the waiting list.
 82. A rejected RFI awaits resubmission until a revision was made from it, also if that one is still a draft.
 83. The demo reset exists only with DEMO_MODE=true. It deletes everything, including the audit log and the uploaded files, and is the one exception to the append-only rule.
+84. After the login users get the page they asked for if their role may open it, otherwise the home page of their role. After a logout it is always the home page.
+85. A session also ends at once when the API says the account is disabled or the token is not accepted, not only when it expires.
+86. The package in the address is its code (?pkg=PKG-1). Without one it is the first package the user can see.
+87. The demo accounts on the login page depend on a build setting (VITE_DEMO_MODE), which follows DEMO_MODE in Docker Compose.
+88. Admins open the same dashboard, strip, stuck, plan and RFI pages as project managers. Only contractors create RFIs, only engineers have the inspection queue.

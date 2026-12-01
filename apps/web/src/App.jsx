@@ -1,23 +1,53 @@
-import { Route, Routes } from 'react-router-dom';
-import Home from './pages/Home.jsx';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useAuth } from './auth/AuthContext.js';
+import ProtectedRoute from './auth/ProtectedRoute.jsx';
+import AppLayout from './components/layout/AppLayout.jsx';
+import Login from './pages/login/Login.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Placeholder from './pages/Placeholder.jsx';
+import { homePath, ROUTE_ROLES } from './routes.js';
 
-/** Route table. Placeholder pages are replaced as their phases are built. */
+/** Pages by path. Placeholders are replaced as their phases are built. */
+const PAGES = {
+  '/rfis': <Placeholder title="RFIs" />,
+  '/rfis/new': <Placeholder title="New RFI" />,
+  '/rfis/:id': <Placeholder title="RFI details" />,
+  '/queue': <Placeholder title="Inspection queue" />,
+  '/dashboard': <Placeholder title="Dashboard" />,
+  '/strip': <Placeholder title="Strip view" />,
+  '/stuck': <Placeholder title="Stuck stretches" />,
+  '/plans': <Placeholder title="Monthly plan" />,
+  '/admin/users': <Placeholder title="Users" />,
+  '/admin/packages': <Placeholder title="Packages" />,
+  '/admin/layers': <Placeholder title="Layers" />,
+  '/admin/audit': <Placeholder title="Audit log" />,
+};
+
+/** Sends users to the first page of their role. */
+function HomeRedirect() {
+  const { user } = useAuth();
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: homePath(user.role), search }} replace />;
+}
+
+/** Route table. Every page except the login needs a session, and one of its roles. */
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/login" element={<Placeholder title="Login" />} />
-      <Route path="/rfis" element={<Placeholder title="RFIs" />} />
-      <Route path="/rfis/new" element={<Placeholder title="New RFI" />} />
-      <Route path="/rfis/:id" element={<Placeholder title="RFI details" />} />
-      <Route path="/queue" element={<Placeholder title="Inspection queue" />} />
-      <Route path="/dashboard" element={<Placeholder title="Dashboard" />} />
-      <Route path="/strip" element={<Placeholder title="Strip view" />} />
-      <Route path="/stuck" element={<Placeholder title="Stuck stretches" />} />
-      <Route path="/plans" element={<Placeholder title="Plans" />} />
-      <Route path="/admin/*" element={<Placeholder title="Admin" />} />
+      <Route path="/login" element={<Login />} />
+      <Route element={<ProtectedRoute />}>
+        <Route path="/" element={<HomeRedirect />} />
+        <Route path="/admin" element={<HomeRedirect />} />
+        <Route element={<AppLayout />}>
+          {Object.entries(ROUTE_ROLES).map(([path, roles]) => (
+            <Route
+              key={path}
+              path={path}
+              element={<ProtectedRoute roles={roles}>{PAGES[path]}</ProtectedRoute>}
+            />
+          ))}
+        </Route>
+      </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

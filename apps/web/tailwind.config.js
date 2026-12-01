@@ -7,6 +7,7 @@ export default {
     extend: {
       // Use as bg-status-approved, text-status-rejected, border-status-atRisk/50, ...
       colors: {
+        brand: colors.blue,
         status: {
           approved: colors.green[600],
           inspection: colors.amber[500],

@@ -39,7 +39,7 @@ export default [
     languageOptions: { globals: globals.jest },
   },
   {
-    files: ['apps/web/**/*.test.{js,jsx}'],
+    files: ['apps/web/tests/**/*.{js,jsx}'],
     languageOptions: { globals: globals.vitest },
   },
 ];

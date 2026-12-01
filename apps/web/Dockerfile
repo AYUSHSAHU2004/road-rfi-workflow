@@ -10,6 +10,9 @@ RUN npm ci --workspace @rfi/web
 
 COPY packages/shared/src packages/shared/src
 COPY apps/web apps/web
+# "true" shows the demo accounts on the login page.
+ARG VITE_DEMO_MODE=false
+ENV VITE_DEMO_MODE=$VITE_DEMO_MODE
 RUN npm run build --workspace @rfi/web
 
 FROM nginx:alpine

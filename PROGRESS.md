@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 17
-- **Last updated:** 2026-12-01
-- **Next step:** Phase 17 — Auth, layout, shared components
+- **Current phase:** 18
+- **Last updated:** 2026-12-02
+- **Next step:** Phase 18 — Contractor screens
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -43,7 +43,7 @@
 - [x] Phase 16 — Admin APIs, lookups, audit viewer, demo reset (+ API reference)
 
 **Frontend**
-- [ ] Phase 17 — Auth, layout, shared components
+- [x] Phase 17 — Auth, layout, shared components
 - [ ] Phase 18 — Contractor screens
 - [ ] Phase 19 — Engineer screens and decisions
 - [ ] Phase 20 — PM dashboard + planned vs actual
@@ -736,6 +736,41 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
   - The web app cannot see whether DEMO_MODE is on; the reset answers 404 when it is off.
   - Integration tests that need another config set `process.env` before importing the app dynamically, as in `resetDemo.test.js`.
 
+### Phase 17 — Auth, layout, shared components
+
+- **Status:** done
+- **Date:** 2026-12-02
+- **Built:** login and session, the app shell with navigation per role and package switcher, and the shared UI and chainage components. The pages themselves are still placeholders.
+- **Endpoints used:** `/auth/login`, `/auth/refresh`, `/auth/logout`, `/me`, `/packages`, `/layers`
+- **Routes** (`src/routes.js`, with roles): `/login` (public); all roles `/rfis`, `/rfis/:id`, `/strip`; CONTRACTOR `/rfis/new`; ENGINEER `/queue`; PM, ADMIN `/dashboard`, `/plans`; ENGINEER, PM, ADMIN `/stuck`; ADMIN `/admin/users`, `/admin/packages`, `/admin/layers`, `/admin/audit`. `/` and `/admin` lead to the home page of the role; anything else is NotFound.
+- **Session behaviour:**
+  - The access token is only in memory. On start `/auth/refresh` restores the session from the cookie, behind a full-page loader; if the server cannot be reached there is a "Try again" page.
+  - On TOKEN_EXPIRED the client refreshes once (shared by requests at the same time) and repeats the request once. If there is no valid cookie the session ends with "Session expired. Please log in again." on the login page. UNAUTHENTICATED and ACCOUNT_DISABLED end it with the message of the API.
+  - After the login the user gets the page that was asked for, if the role may open it, otherwise the home page of the role; after a logout always the home page. All cached data is dropped when the user changes.
+  - `?pkg=PKG-1` holds the selected package; links of the sidebar keep it, a package that is not visible is replaced by the first one.
+- **Demo accounts:** shown when `VITE_DEMO_MODE` is "true" at build time: on with `npm run dev` (`apps/web/.env.development`), in Docker it follows `DEMO_MODE`. A build without it does not contain them.
+- **Hooks and providers:** `useAuth()` (user, notice, login, logout, hasRole), `usePackage()` (packages, selected, select), `useToast()` (success, error, info), `useMe`, `usePackages`, `useLayers`, `ProtectedRoute({ roles })`
+- **Components** (`src/components`):
+  - ui: Button (primary, secondary, danger, ghost, loading); Input, Select, Textarea (`inputs.jsx`); Field (label, hint, error around one control); Modal (focus trap, Esc); ConfirmDialog; ToastProvider; Alert (error, warning, success, info); ErrorBanner (message, Refresh for STALE_RFI); Badge; StatusChip (RFI status); LayerBadge; DataTable (sortable headers, row click, loading, empty); Pagination; EmptyState; SkeletonRows; PageHeader; Icon; Spinner; FullPageLoader; FullPageError
+  - chainage: ChainageInput (km+m text, metres in and out); ChainageRangeInput (two of them, order, length)
+  - layout: AppLayout, Sidebar, TopBar, `navigation.js`
+- **Files added / changed:**
+  - `apps/web/src`: `api/{client,session}.js`, `api/hooks/*`, `auth/*`, `packages/*`, `components/*`, `pages/login/*`, `pages/{Forbidden,NotFound,Placeholder}.jsx`, `routes.js`, `lib/roles.js`, `App.jsx`, `main.jsx`, `index.css`; removed `pages/Home.jsx`
+  - `apps/web`: `.env.development`, `tailwind.config.js` (brand colour), `Dockerfile` (`VITE_DEMO_MODE`); root: `docker-compose.yml`, `eslint.config.js`
+  - `apps/web/tests`: `App`, `api/refresh`, `auth/ProtectedRoute`, `components/{chainage,ui}`, `helpers/renderApp.jsx`
+- **API endpoints added:** none
+- **DB changes (migrations):** none
+- **Tests:** 175 web tests passing (130 more than before), 762 unit tests in all — `npm test`; 658 integration tests unchanged — `npm run test:e2e`. All in a `node:20` container. Ten deliberate mistakes (isolated copy): nine caught, the tenth led to a new test. Also checked in a browser with Docker: all five demo accounts, reload, package switcher, 403, login limit, phone width.
+- **How to verify manually:** `docker compose up --build -d`, open http://localhost:3000 and use the demo accounts (at most 5 logins per minute).
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - Replace a page in `PAGES` in `App.jsx`; roles stay in `routes.js`, sidebar items in `components/layout/navigation.js`.
+  - Use `usePackage().selected` for the package of a page (null while loading and for users without one).
+  - `apiFetch` sends JSON only. Attachments need FormData and blobs (Phase 18).
+  - ChainageInput cannot be emptied by setting the value to null from outside (null also means "not valid yet"); to reset a form give it a new `key`.
+  - Tests render the whole app with `renderApp(path)` and answer the API with `mockApi({ 'GET /me': [200, user] })`; `sessionOf(user)` is the minimum.
+  - The old "API: ok" page is gone; `/health` still exists.
+
 ---
 
 ## Open issues / TODO (running list)
@@ -755,6 +790,7 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 - `POST /admin/reset-demo` deletes everything, also the audit log, when DEMO_MODE is true, which Docker Compose sets by default. A real deployment must set `DEMO_MODE=false` (Phase 24).
 - If an assigned engineer is deactivated, their SCHEDULED and INSPECTED RFIs cannot go on, because only the assigned engineer may act (Phase 24).
 - Users cannot change their own password yet; a temporary password stays valid (Phase 24).
+- Logging out ends only this tab at once; other open tabs notice it when their access token expires, at most 15 minutes later (Phase 24).
 - PHASE_PROMPTS.md (named in the original template) is not in the repo.
 - Assumptions proposed in chat, to confirm and copy to ASSUMPTIONS.md in their phases: (a) partial approval shrinks the RFI's range to the approved part, the original stays in the audit log; (b) one revision counter per base number, leftovers R1 and R2, then resubmitting R1 gives R3; (c) the layer-below check uses merged approved ranges, EMB has no layer below; (d) overlap and layer rules are checked on submit, not for drafts.
 
