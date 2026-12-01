@@ -1,3 +1,5 @@
+const DAY_MS = 24 * 3_600_000;
+
 const IST_FORMAT = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Kolkata',
   day: '2-digit',
@@ -32,4 +34,14 @@ export function formatDateIST(time) {
 export function formatDateTimeIST(time) {
   const { hour, minute } = istParts(time);
   return `${formatDateIST(time)}, ${hour}:${minute} IST`;
+}
+
+/**
+ * Returns the moment an IST day is over, which is the start of the next one.
+ * @param {string} date "YYYY-MM-DD"
+ * @returns {Date}
+ * @example endOfDayIST('2026-03-05').toISOString() // '2026-03-05T18:30:00.000Z'
+ */
+export function endOfDayIST(date) {
+  return new Date(new Date(`${date}T00:00:00+05:30`).getTime() + DAY_MS);
 }

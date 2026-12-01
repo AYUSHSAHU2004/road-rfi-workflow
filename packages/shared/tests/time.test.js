@@ -1,4 +1,4 @@
-import { formatDateIST, formatDateTimeIST } from '../src/index.js';
+import { endOfDayIST, formatDateIST, formatDateTimeIST } from '../src/index.js';
 
 test.each([
   ['2026-03-05T09:00:00Z', '05 Mar 2026', '05 Mar 2026, 14:30 IST'],
@@ -8,4 +8,12 @@ test.each([
 ])('%s is %s', (time, date, dateTime) => {
   expect(formatDateIST(time)).toBe(date);
   expect(formatDateTimeIST(time)).toBe(dateTime);
+});
+
+test.each([
+  ['2026-03-05', '2026-03-05T18:30:00.000Z'],
+  ['2025-12-31', '2025-12-31T18:30:00.000Z'],
+  ['2028-02-29', '2028-02-29T18:30:00.000Z'],
+])('the IST day %s ends at %s', (date, end) => {
+  expect(endOfDayIST(date).toISOString()).toBe(end);
 });

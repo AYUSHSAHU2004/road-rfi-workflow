@@ -1,4 +1,4 @@
-import { APPROVED_STATUSES, LIVE_STATUSES } from '@rfi/shared';
+import { APPROVED_STATUSES, LIVE_STATUSES, RFI_STATUS } from '@rfi/shared';
 
 /** SQL of the number people see: PKG-1/GSB/0042, PKG-1/GSB/0042/R1 or DRAFT-7. */
 const DISPLAY_NO = `COALESCE(rfis.rfi_no, 'DRAFT-' || rfis.id)
@@ -104,6 +104,16 @@ export function findApprovedRanges(trx, stretch) {
   return whereOnStretch(trx('rfis'), stretch)
     .whereIn('status', APPROVED_STATUSES)
     .select('ch_from as from', 'ch_to as to');
+}
+
+/** Finds the RFIs, with details, that overlap a stretch, newest first; drafts are left out. */
+export function findOnStretch(trx, stretch) {
+  return whereOnStretch(rfisWithDetails(trx), stretch)
+    .whereNot('rfis.status', RFI_STATUS.DRAFT)
+    .orderBy([
+      { column: 'rfis.created_at', order: 'desc' },
+      { column: 'rfis.id', order: 'desc' },
+    ]);
 }
 
 /** Finds the live RFIs, with details, that overlap a stretch; `excludeId` is left out. */

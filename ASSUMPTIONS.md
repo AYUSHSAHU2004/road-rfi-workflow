@@ -24,8 +24,8 @@
 22. Nothing is deleted by cascade: a row that others refer to cannot be deleted.
 23. The audit log is protected against everyone who uses the app, including session settings that turn triggers off. A database owner who drops the triggers is out of scope.
 24. Seeds only fill an empty database: each seed file does nothing when its table already has rows, and nothing is ever deleted (audit_log is append-only). To start over: `docker compose down -v`.
-25. The seed brief asked for WMM approved on 0+000 to 3+000 and also for an idle GSB stretch 2+000 to 2+500 without WMM. WMM is therefore seeded on 0+000 to 2+000 and 2+500 to 3+000.
-26. EMB is seeded without gaps on 0+000 to 12+000, because SG is approved on all of it and needs EMB below.
+25. PKG-1 is the panel package: its WMM, DBM and BC are empty in the demo data, so the panel scenario counts WMM from 0. PKG-2 holds realistic data of all six layers.
+26. On PKG-1 EMB is seeded without gaps on 0+000 to 12+000, because SG is approved on all of it and needs EMB below.
 27. `scheduled_at` is the date and time of the planned site visit, not the moment it was planned.
 28. Monthly plans are seeded for the last 6 months, the current month and the next 3 months; months follow IST.
 29. A disabled account gets ACCOUNT_DISABLED only with the right password, so the answer does not reveal which emails exist.
@@ -62,3 +62,7 @@
 60. Package codes follow the assignment format PKG-1, PKG-2; RFI numbers are <package>/<layer>/<4-digit number>[/R<revision>].
 61. The PDF says two open or approved RFIs of the same layer may not overlap. DRAFT is treated as not open: drafts may overlap freely; the overlap rule runs on submit, and REJECTED rows never block.
 62. Audit entries written before the package codes were renamed keep the old numbers, because the audit log cannot be changed.
+63. Contractors may see the progress and the strip of their own packages, like everyone else who can see the package.
+64. Progress as on a day includes all approvals decided up to the end of that day in IST.
+65. The strip shows one status per stretch: approved (also partly approved) before under inspection (submitted, scheduled, inspected) before rejected before not started. Drafts do not show.
+66. A strip segment lists every RFI on it, also older ones that did not decide its status.

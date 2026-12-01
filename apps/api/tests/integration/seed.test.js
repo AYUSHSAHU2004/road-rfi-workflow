@@ -1,4 +1,4 @@
-import { formatRange, gaps, isApprovedLike, LAYERS, totalLength } from '@rfi/shared';
+import { formatRange, gaps, isApprovedLike, isLive, LAYERS, merge, totalLength } from '@rfi/shared';
 import bcrypt from 'bcrypt';
 import { db } from '../../src/db/knex.js';
 import { seedDatabase } from '../../src/db/seedHelpers.js';
@@ -53,18 +53,19 @@ describe('seedDatabase', () => {
 describe('seeded data', () => {
   let rfis;
 
-  /** Ranges of the PKG-1 RFIs of a layer that pass the filter. */
-  const ranges = (layer, filter) =>
-    rfis.filter((rfi) => rfi.pkg === 'PKG-1' && rfi.layer === layer && filter(rfi)).map(toRange);
+  /** Ranges of the RFIs of a package and layer that pass the filter. */
+  const ranges = (pkg, layer, filter) =>
+    rfis.filter((rfi) => rfi.pkg === pkg && rfi.layer === layer && filter(rfi)).map(toRange);
 
-  const approvedRanges = (layer) => ranges(layer, (rfi) => isApprovedLike(rfi.status));
-  const anyRanges = (layer) => ranges(layer, () => true);
+  const approvedRanges = (pkg, layer) => ranges(pkg, layer, (rfi) => isApprovedLike(rfi.status));
+  const anyRanges = (pkg, layer) => ranges(pkg, layer, () => true);
+  const kmDone = (pkg, layer) => totalLength(approvedRanges(pkg, layer)) / 1000;
 
   beforeAll(async () => {
     rfis = await loadRfis();
   });
 
-  test('has 6 users, 2 packages, 6 layers and about 65 RFIs', async () => {
+  test('has 6 users, 2 packages, 6 layers and about 80 RFIs', async () => {
     expect(await countRows()).toMatchObject({
       companies: 3,
       users: 6,
@@ -74,8 +75,8 @@ describe('seeded data', () => {
       monthly_plans: 120,
       audit_log: rfis.length,
     });
-    expect(rfis.length).toBeGreaterThanOrEqual(60);
-    expect(rfis.length).toBeLessThanOrEqual(75);
+    expect(rfis.length).toBeGreaterThanOrEqual(75);
+    expect(rfis.length).toBeLessThanOrEqual(90);
   });
 
   test('has working demo logins', async () => {
@@ -98,15 +99,25 @@ describe('seeded data', () => {
     const panel = { from: 10000, to: 11000 };
     const inPanel = (range) => range.from < panel.to && range.to > panel.from;
 
-    expect(approvedRanges('GSB').filter(inPanel)).toEqual([
+    expect(approvedRanges('PKG-1', 'GSB').filter(inPanel)).toEqual([
       { from: 10000, to: 10500 },
       { from: 10700, to: 11000 },
     ]);
-    expect(anyRanges('GSB').filter(inPanel)).toHaveLength(2);
-    expect(anyRanges('WMM').filter(inPanel)).toEqual([]);
-    expect(gaps(approvedRanges('GSB'), panel).map(formatRange)).toEqual(['10+500 to 10+700']);
-    expect(gaps(approvedRanges('EMB'), { from: 8000, to: 12000 })).toEqual([]);
-    expect(gaps(approvedRanges('SG'), { from: 8000, to: 12000 })).toEqual([]);
+    expect(anyRanges('PKG-1', 'GSB').filter(inPanel)).toHaveLength(2);
+    expect(gaps(approvedRanges('PKG-1', 'GSB'), panel).map(formatRange)).toEqual([
+      '10+500 to 10+700',
+    ]);
+    expect(gaps(approvedRanges('PKG-1', 'EMB'), { from: 8000, to: 12000 })).toEqual([]);
+    expect(gaps(approvedRanges('PKG-1', 'SG'), { from: 8000, to: 12000 })).toEqual([]);
+  });
+
+  test('leaves WMM, DBM and BC empty on PKG-1, so the scenario counts WMM from 0', () => {
+    expect(LAYERS.map(({ code }) => kmDone('PKG-1', code))).toEqual([12, 12, 5.1, 0, 0, 0]);
+    for (const layer of ['WMM', 'DBM', 'BC']) expect(anyRanges('PKG-1', layer)).toEqual([]);
+  });
+
+  test('has realistic data of all six layers on PKG-2', () => {
+    expect(LAYERS.map(({ code }) => kmDone('PKG-2', code))).toEqual([9, 7, 5, 3, 1.5, 0.5]);
   });
 
   test('has no overlapping live RFIs', async () => {
@@ -134,18 +145,49 @@ describe('seeded data', () => {
     expect(violations).toEqual([]);
   });
 
-  test('has idle stretches only where they were planned', () => {
-    const idle = LAYERS.slice(0, -1).flatMap(({ code }, i) => {
+  test('has every live RFI on ground that the layer below has approved', () => {
+    const upper = rfis.filter((rfi) => rfi.seq > 1 && isLive(rfi.status));
+    const violations = upper.filter((rfi) => {
+      const below = LAYERS.find(({ seq }) => seq === rfi.seq - 1).code;
+      return gaps(approvedRanges(rfi.pkg, below), toRange(rfi)).length > 0;
+    });
+    expect(new Set(upper.map((rfi) => rfi.pkg)).size).toBe(2);
+    expect(violations).toEqual([]);
+  });
+
+  test('keeps PKG-2 RFIs with the engineer who is assigned to it', async () => {
+    const { id } = await db('users').where({ email: 'engineer2@demo.com' }).first();
+    const foreign = rfis.filter(
+      (rfi) => rfi.pkg === 'PKG-2' && [rfi.assigned_engineer_id, rfi.decided_by].includes(id),
+    );
+    expect(foreign).toEqual([]);
+  });
+
+  /** Approved stretches of a package older than 30 days without an RFI of the next layer. */
+  const idleStretches = (pkg) =>
+    LAYERS.slice(0, -1).flatMap(({ code }, i) => {
       const old = ranges(
+        pkg,
         code,
         (rfi) => isApprovedLike(rfi.status) && ageInDays(rfi.decided_at) > IDLE_DAYS,
       );
-      const nextLayer = anyRanges(LAYERS[i + 1].code);
-      return old.flatMap((range) => gaps(nextLayer, range)).map((gap) => [code, formatRange(gap)]);
+      const nextLayer = anyRanges(pkg, LAYERS[i + 1].code);
+      const idle = merge(old.flatMap((range) => gaps(nextLayer, range)));
+      return idle.map((stretch) => [code, formatRange(stretch)]);
     });
-    expect(idle).toEqual([
+
+  test('has idle stretches only where they were planned', () => {
+    // All old GSB of PKG-1 is idle, because the package has no WMM; 2+000 to 2+500 is part of it.
+    expect(idleStretches('PKG-1')).toEqual([
       ['SG', '5+000 to 6+000'],
-      ['GSB', '2+000 to 2+500'],
+      ['GSB', '0+000 to 3+000'],
+    ]);
+    expect(idleStretches('PKG-2')).toEqual([]);
+
+    const example = rfis.find((rfi) => rfi.rfi_no?.startsWith('PKG-1/GSB') && rfi.ch_from === 2000);
+    expect([toRange(example), Math.round(ageInDays(example.decided_at))]).toEqual([
+      { from: 2000, to: 2500 },
+      35,
     ]);
   });
 
@@ -220,17 +262,44 @@ describe('seeded data', () => {
     expect(misfits).toEqual([]);
   });
 
-  test('puts PKG-1 on track for EMB, behind for GSB and ahead for BC', async () => {
-    const { rows } = await db.raw(`
-      SELECT l.code, sum(m.planned_km) AS km FROM monthly_plans m
-      JOIN layers l ON l.id = m.layer_id JOIN packages p ON p.id = m.package_id
-      WHERE p.code = 'PKG-1' AND m.month <= now() GROUP BY l.code`);
-    const planned = Object.fromEntries(rows.map((row) => [row.code, row.km]));
-    const ratio = (layer) => totalLength(approvedRanges(layer)) / 1000 / planned[layer];
+  describe('monthly plans', () => {
+    let planned;
 
-    expect(ratio('EMB')).toBeGreaterThan(0.9);
-    expect(ratio('EMB')).toBeLessThan(1.1);
-    expect(ratio('GSB')).toBeLessThan(0.8);
-    expect(ratio('BC')).toBeGreaterThan(1.2);
+    /** Done km as a share of what was planned until now. */
+    const ratio = (pkg, layer) => kmDone(pkg, layer) / planned[`${pkg} ${layer}`];
+
+    beforeAll(async () => {
+      const { rows } = await db.raw(`
+        SELECT p.code || ' ' || l.code AS key, sum(m.planned_km) AS km FROM monthly_plans m
+        JOIN layers l ON l.id = m.layer_id JOIN packages p ON p.id = m.package_id
+        WHERE m.month <= now() GROUP BY p.code, l.code`);
+      planned = Object.fromEntries(rows.map((row) => [row.key, row.km]));
+    });
+
+    test('put PKG-1 on track for EMB and SG and behind for GSB', () => {
+      for (const layer of ['EMB', 'SG']) {
+        expect(ratio('PKG-1', layer)).toBeGreaterThan(0.9);
+        expect(ratio('PKG-1', layer)).toBeLessThan(1.1);
+      }
+      expect(ratio('PKG-1', 'GSB')).toBeLessThan(0.8);
+    });
+
+    test('plan no upper layers on PKG-1 until now, but later', async () => {
+      for (const layer of ['WMM', 'DBM', 'BC']) expect(planned[`PKG-1 ${layer}`]).toBe(0);
+      const { rows } = await db.raw(`
+        SELECT l.code FROM monthly_plans m
+        JOIN layers l ON l.id = m.layer_id JOIN packages p ON p.id = m.package_id
+        WHERE p.code = 'PKG-1' AND l.seq > 3 GROUP BY l.code, l.seq
+        HAVING sum(m.planned_km) > 0 ORDER BY l.seq`);
+      expect(rows.map(({ code }) => code)).toEqual(['WMM', 'DBM', 'BC']);
+    });
+
+    test('put PKG-2 on track for EMB, behind for GSB and ahead for BC', () => {
+      expect(ratio('PKG-2', 'EMB')).toBeGreaterThan(0.9);
+      expect(ratio('PKG-2', 'EMB')).toBeLessThan(1.1);
+      expect(ratio('PKG-2', 'GSB')).toBeLessThan(0.8);
+      expect(ratio('PKG-2', 'BC')).toBeGreaterThan(1.2);
+      for (const { code } of LAYERS) expect(planned[`PKG-2 ${code}`]).toBeGreaterThan(0);
+    });
   });
 });

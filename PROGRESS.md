@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 14
+- **Current phase:** 15
 - **Last updated:** 2026-12-01
-- **Next step:** Phase 14 — Progress + strip APIs + panel scenario test
+- **Next step:** Phase 15 — Planned vs actual, stuck stretches, plan upload
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -38,7 +38,7 @@
 - [x] Phase 11 — Submit: layer rule, overlap rule, numbering
 - [x] Phase 12 — Workflow transitions, optimistic locking, resubmit
 - [x] Phase 13 — Partial approval + attachments
-- [ ] Phase 14 — Progress + strip APIs + panel scenario test
+- [x] Phase 14 — Progress + strip APIs + panel scenario test
 - [ ] Phase 15 — Planned vs actual, stuck stretches, plan upload
 - [ ] Phase 16 — Admin APIs, lookups, audit viewer, demo reset (+ API reference)
 
@@ -101,6 +101,7 @@ npm run migrate -w @rfi/api  # migrations from the host, needs .env
 npm run seed -w @rfi/api     # demo data from the host; does nothing if it is already there
 npm run test:coverage        # coverage of the shared functions (min. 95%, state machine 100%)
 npm run test:e2e             # integration tests (needs Docker)
+npm run test:panel           # only the panel scenario, one line per step (needs Docker)
 ```
 
 Demo logins (password `demo123`):
@@ -363,6 +364,7 @@ Demo logins (password `demo123`):
   - Seeded rows follow assumptions (a) and (b) in the open issues. If those change, `insertPartlyApproved` in `04_rfis_realistic.js` changes too.
   - `scheduled_at` is the date and time of the site visit; `assigned_engineer_id` is set from SCHEDULED on. `version` is 1 plus one per status change.
   - Seed dates use the clock, so a test that freezes it gets stable data.
+  - Changed later (see "Reseed"): PKG-1 = panel package (WMM/DBM/BC empty), PKG-2 = realistic data. The counts and WMM, DBM and BC examples above describe the first version.
 
 ### Phase 9 — Auth and users
 
@@ -548,6 +550,59 @@ Demo logins (password `demo123`):
   - Package codes contain a hyphen. Do not split on "-" and use `[A-Z0-9-]+` in patterns: strip image names such as `PKG-1-strip-<date>.png` (Phase 21) and the CSV plan upload (Phase 15).
   - In a seed or object literal the code needs quotes as a key: `'PKG-1': ...`.
 
+### Phase 14 — Progress + strip APIs + panel scenario test
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** km done per layer, strip-view data, and the panel scenario as one test through the HTTP API.
+- **API endpoints added** (every role, for packages they can see; otherwise 404):
+  - `GET /api/v1/packages/:id/progress?asOn=YYYY-MM-DD` — `{ packageId, asOn, layers: [{ layer: { code, name, seq }, doneM, doneKm, percent }] }`
+  - `GET /api/v1/packages/:id/strip` — `{ packageId, layers: [{ layer, segments: [{ from, to, fromLabel, toLabel, status, rfiIds }] }] }`
+  - `GET /api/v1/packages/:id/strip/rfis?layer=GSB&from=10+000&to=10+500` — `{ items: [dto] }`, all RFIs on the stretch except drafts, newest first
+- **Progress:** `totalLength` of the APPROVED and PARTLY_APPROVED ranges per layer. `asOn` is an IST day, included (`decided_at` before its end). `doneKm` has up to 3 decimals, `percent` (of the package length) 1.
+- **Strip algorithm** (`modules/progress/segments.js`, pure): cut the package at every end of every RFI of the layer (`splitAt`), choose one status per piece, merge neighbours with the same status and collect their RFI ids. The segments always cover the whole package.
+- **Priority order:** APPROVED (also PARTLY_APPROVED) > UNDER_INSPECTION (SUBMITTED, SCHEDULED, INSPECTED) > REJECTED > NOT_STARTED. Drafts never show. `STRIP_STATUS` is in `@rfi/shared`.
+- **Performance:** one query for all layers (plus package and layers); 20 km x 6 layers is small, no caching needed. With the seed data both endpoints answer in under 30 ms.
+- **Panel test** (`tests/integration/panelScenario.e2e.test.js`), run just it with `npm run test:panel`; it prints one `[PASS] Step n` line each:
+  1. GSB approved on 10+000-10+500 and 10+700-11+000, hole between (strip)
+  2. WMM 10+000-11+000 -> 422 "GSB not approved on 10+500 to 10+700"
+  3. WMM 10+000-10+500 -> submitted as PKG-1/WMM/0001, scheduled, inspected
+  4. Partly approved 10+000-10+300; R1 rejected on the rest
+  5. WMM km done = 0.3
+  6. Two approvals of one inspected RFI at once -> one 200, one 409 STALE_RFI
+- **Files added / changed:**
+  - `apps/api/src/modules`: `progress/{progress.routes,progress.controller,progress.service,progress.repo,progress.schemas,strip.service,segments}.js`, `layers/{layers.service,layers.repo}.js`, `rfi/{rfi.repo,rfi.service}.js`
+  - `apps/api/src/app.js`; `packages/shared/src/{constants,time}.js` (`STRIP_STATUS`, `endOfDayIST`)
+  - Tests: `apps/api/tests/unit/segments.test.js`, `apps/api/tests/integration/{progress,panelScenario.e2e}.test.js`, `packages/shared/tests/time.test.js`
+  - Root and `apps/api`: `package.json` (`test:panel`)
+- **DB changes (migrations):** none
+- **Tests:** 484 integration tests passing (47 new) — `npm run test:e2e`; 525 unit tests passing (API 53, web 45, shared 427) — `npm test`. All also in a `node:20` container. Nine deliberate mistakes (in an isolated copy) were all caught.
+- **How to verify manually:** with Docker and the seed data, `GET /api/v1/packages/1/strip` shows GSB 10+500 to 10+700 as NOT_STARTED.
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - `kmDone(trx, { packageId, asOn })` is the one source of progress; planned vs actual (Phase 15) should call it or `findApprovedRanges` with `decidedBefore`.
+  - `rfiIds` of a segment lists every RFI on it, also those that did not decide its status.
+  - Knex: pass column lists as `...columns` when mixed with single columns in `select`; a nested array is an SQL error.
+  - PKG-1 = panel package (WMM/DBM/BC empty), PKG-2 = realistic data. The panel test runs on the full demo data, like the live demo.
+
+### Reseed — PKG-1 for the panel, PKG-2 realistic
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** PKG-1 = panel package (WMM/DBM/BC empty), PKG-2 = realistic data. The live demo now shows WMM 0 -> 0.3 on PKG-1, the same as the panel test.
+- **Seed data now:** 82 RFIs (46 on PKG-1, 36 on PKG-2)
+  - PKG-1: EMB 12, SG 12, GSB 5.1 km done; EMB, SG and GSB data, panel set-up, idle, waiting, rejected, resubmitted and partly approved examples as before
+  - PKG-2: EMB 9, SG 7, GSB 5, WMM 3, DBM 1.5, BC 0.5 km done; the WMM rejected and resubmitted example (3+000 to 3+500), a scheduled DBM and a BC draft moved here. All by engineer1, the only engineer of PKG-2
+- **Plans:** PKG-1 on track for EMB and SG, behind for GSB, upper layers planned from next month on. PKG-2 has all six layers: on track for EMB, behind for GSB, ahead for BC.
+- **Idle:** PKG-1 SG 5+000 to 6+000 and GSB 0+000 to 3+000 (all its older GSB, because there is no WMM; 2+000 to 2+500 at 35 days is part of it). PKG-2 none.
+- **Files added / changed:** `apps/api/src/db/seeds/{04_rfis_realistic,05_monthly_plans}.js`, `apps/api/tests/integration/{seed,panelScenario.e2e}.test.js`
+- **API endpoints added:** none
+- **DB changes (migrations):** none. Seeds only fill an empty database: use `docker compose down -v` to get the new data.
+- **Tests:** 490 integration tests passing (6 new) — `npm run test:e2e`; 525 unit tests passing — `npm test`. Both also in a `node:20` container. The seed test checks that PKG-1 has no WMM, DBM or BC, and that every live RFI of both packages lies on ground the layer below has approved. Five of six deliberate seed mistakes were caught; the sixth was still valid data.
+- **How to verify manually:** `docker compose down -v && docker compose up --build -d`, then the progress of PKG-1 before and after the panel steps.
+- **Known issues / TODO carried forward:** once, `npm test` reported "no tests" for the web app on the dev machine while it was busy; it passed on every later run and in the container.
+- **Notes for next chat:** the panel numbers start at PKG-1/WMM/0001.
+
 ---
 
 ## Open issues / TODO (running list)
@@ -563,6 +618,7 @@ Demo logins (password `demo123`):
 - Docker Compose sets `COOKIE_SECURE=false` because it serves plain http; set it to true behind https (Phase 24).
 - Logout only clears the cookie; a copied refresh token stays valid until it expires or the account is disabled (Phase 24).
 - Uploaded files are checked by type, extension and first bytes, not scanned for viruses. There is no limit on the total per RFI (Phase 24).
+- DEMO notes (for DEMO.md, Phase 26): PKG-1 = panel package (WMM/DBM/BC empty), PKG-2 = realistic data. Reset with `docker compose down -v` shortly before the demo, so the dates are fresh. Use PKG-2 for dashboard, strip view and planned vs actual. The stuck list of PKG-1 shows GSB 0+000 to 3+000, because the package has no WMM yet.
 - PHASE_PROMPTS.md (named in the original template) is not in the repo.
 - Assumptions proposed in chat, to confirm and copy to ASSUMPTIONS.md in their phases: (a) partial approval shrinks the RFI's range to the approved part, the original stays in the audit log; (b) one revision counter per base number, leftovers R1 and R2, then resubmitting R1 gives R3; (c) the layer-below check uses merged approved ranges, EMB has no layer below; (d) overlap and layer rules are checked on submit, not for drafts.
 
@@ -572,6 +628,6 @@ Demo logins (password `demo123`):
 
 - [x] GSB approved on 10+000–10+500 and 10+700–11+000 (seeded)
 - [x] WMM 10+000–11+000 refused with "GSB not approved on 10+500 to 10+700" (API level)
-- [ ] WMM 10+000–10+500, partly approved 10+000–10+300 → WMM km done = 0.3
+- [x] WMM 10+000–10+500, partly approved 10+000–10+300 → WMM km done = 0.3 (API level; `npm run test:panel`)
 - [x] Approve one RFI from two browsers at once → one succeeds, other sees clear message (API level)
 - [ ] Assigned variant works and is tested

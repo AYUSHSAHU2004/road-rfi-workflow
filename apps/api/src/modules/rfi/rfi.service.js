@@ -6,7 +6,7 @@ import { db } from '../../db/knex.js';
 import { listAudit, record, recordChanges } from '../audit/audit.service.js';
 import { deleteAllOfRfi } from '../attachments/attachments.service.js';
 import { removeFiles } from '../attachments/storage.js';
-import { findLayerByCode } from '../layers/layers.repo.js';
+import { getLayerByCode } from '../layers/layers.service.js';
 import { findPackageById } from '../packages/packages.repo.js';
 import { nextRevisionNo, nextRfiNo } from './numbering.js';
 import { auditContext, ENTITY, findVisible } from './rfi.access.js';
@@ -57,8 +57,7 @@ function assertInsidePackage(range, { code, start_ch, end_ch }) {
  */
 async function toDraftColumns(trx, user, { packageId, layerCode, chFrom, chTo, description }) {
   await assertPackageVisible(user, packageId, trx);
-  const layer = await findLayerByCode(trx, layerCode);
-  if (!layer) throw badRequest('UNKNOWN_LAYER', `Unknown layer "${layerCode}"`);
+  const layer = await getLayerByCode(trx, layerCode);
 
   const range = { from: chFrom, to: chTo };
   assertOrdered(range);

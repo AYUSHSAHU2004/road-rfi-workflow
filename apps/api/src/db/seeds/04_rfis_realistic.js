@@ -8,11 +8,15 @@ import {
   seedOnce,
 } from '../seedHelpers.js';
 
+// PKG-1 is the panel package: no WMM, DBM or BC at all, so the panel scenario counts WMM from 0.
+// PKG-2 holds the realistic data of all six layers.
+//
 // Rules kept here: no overlapping live RFIs of one layer; a layer is submitted only after the layer
-// below was approved on its whole range; apart from the two idle examples marked below, an approved
-// stretch without the next layer was approved less than 30 days ago.
+// below was approved on its whole range; an approved stretch without the next layer was approved
+// less than 30 days ago, except on PKG-1 where marked as idle.
 
 /** Approved RFIs: layer, from, to, decided days ago. */
+// GSB is idle wherever it is older than 30 days, because PKG-1 has no WMM.
 const PKG1_APPROVED = [
   ['EMB', '0+000', '0+500', 178],
   ['EMB', '0+500', '1+000', 176],
@@ -41,28 +45,40 @@ const PKG1_APPROVED = [
   ['GSB', '0+500', '1+000', 135],
   ['GSB', '1+000', '1+500', 125],
   ['GSB', '1+500', '2+000', 118],
-  ['GSB', '2+000', '2+500', 35], // idle: no WMM above
+  ['GSB', '2+000', '2+500', 35], // the idle GSB example
   ['GSB', '2+500', '3+000', 60],
   ['GSB', '3+000', '3+500', 14],
+];
+
+const PKG2_APPROVED = [
+  ['EMB', '0+000', '2+000', 172],
+  ['EMB', '2+000', '4+000', 155],
+  ['EMB', '4+000', '5+000', 140],
+  ['EMB', '5+000', '6+000', 120],
+  ['EMB', '6+000', '7+000', 95],
+  ['EMB', '7+000', '8+000', 70],
+  ['EMB', '8+000', '9+000', 24],
+  ['SG', '0+000', '2+000', 160],
+  ['SG', '2+000', '4+000', 130],
+  ['SG', '4+000', '5+000', 112],
+  ['SG', '5+000', '6+000', 85],
+  ['SG', '6+000', '7+000', 20],
+  ['GSB', '0+000', '1+000', 140],
+  ['GSB', '1+000', '2+000', 120],
+  ['GSB', '2+000', '2+500', 100],
+  ['GSB', '2+500', '3+500', 60],
+  ['GSB', '3+500', '4+000', 26],
+  ['GSB', '4+000', '5+000', 16],
   ['WMM', '0+000', '0+500', 105],
   ['WMM', '0+500', '1+000', 100],
   ['WMM', '1+000', '1+500', 70],
   ['WMM', '1+500', '2+000', 21],
-  ['WMM', '2+500', '3+000', 16],
+  ['WMM', '2+000', '2+500', 19],
+  ['WMM', '2+500', '3+000', 17],
   ['DBM', '0+000', '0+500', 80],
   ['DBM', '0+500', '1+000', 26],
   ['DBM', '1+000', '1+500', 13],
   ['BC', '0+000', '0+500', 45],
-];
-
-const PKG2_APPROVED = [
-  ['EMB', '0+000', '1+000', 90],
-  ['EMB', '1+000', '2+000', 70],
-  ['EMB', '2+000', '3+000', 24],
-  ['SG', '0+000', '0+500', 60],
-  ['SG', '0+500', '1+000', 20],
-  ['SG', '1+000', '1+500', 15],
-  ['GSB', '0+000', '0+500', 18],
 ];
 
 /** RFIs still in the workflow. "waiting" marks those older than 48 hours without a next step. */
@@ -74,10 +90,12 @@ const inProgress = () => [
   { pkg: 'PKG-1', layer: 'GSB', from: '6+000', to: '6+500', ...submitted(72) }, // waiting
   { pkg: 'PKG-1', layer: 'GSB', from: '6+500', to: '7+000', ...inspected(8) },
   { pkg: 'PKG-1', layer: 'GSB', from: '7+000', to: '7+500', ...submitted(10) },
-  { pkg: 'PKG-1', layer: 'DBM', from: '1+500', to: '2+000', ...scheduled(30, -20) },
-  { pkg: 'PKG-1', layer: 'BC', from: '0+500', to: '1+000', status: 'DRAFT' },
-  { pkg: 'PKG-2', layer: 'EMB', from: '3+000', to: '4+000', ...submitted(12) },
-  { pkg: 'PKG-2', layer: 'SG', from: '1+500', to: '2+000', ...inspected(6) },
+  { pkg: 'PKG-2', layer: 'EMB', from: '9+000', to: '10+000', ...submitted(12) },
+  { pkg: 'PKG-2', layer: 'SG', from: '7+000', to: '8+000', ...inspected(6) },
+  { pkg: 'PKG-2', layer: 'GSB', from: '5+000', to: '5+500', ...inspected(9) },
+  { pkg: 'PKG-2', layer: 'GSB', from: '5+500', to: '6+000', ...submitted(20) },
+  { pkg: 'PKG-2', layer: 'DBM', from: '1+500', to: '2+000', ...scheduled(30, -20) },
+  { pkg: 'PKG-2', layer: 'BC', from: '0+500', to: '1+000', status: 'DRAFT' },
 ];
 
 const submitted = (hours) => ({
@@ -134,10 +152,10 @@ async function insertRejected(insert) {
   });
   await insert({ ...gsb, ...decided('APPROVED', 12, 'engineer1'), ...revisionOf(rejectedGsb) });
 
-  const wmm = { pkg: 'PKG-1', layer: 'WMM', from: '3+000', to: '3+500' };
+  const wmm = { pkg: 'PKG-2', layer: 'WMM', from: '3+000', to: '3+500' };
   const rejectedWmm = await insert({
     ...wmm,
-    ...decided('REJECTED', 5, 'engineer2'),
+    ...decided('REJECTED', 5, 'engineer1'),
     reject_reason: 'Layer thickness 20 mm short at 3+150.',
   });
   await insert({ ...wmm, ...submitted(20), ...revisionOf(rejectedWmm) });
@@ -159,7 +177,7 @@ async function insertPartlyApproved(insert) {
   });
 }
 
-/** About 60 believable RFIs on both packages, then the numbers of all seeded RFIs. */
+/** About 80 believable RFIs on both packages, then the numbers of all seeded RFIs. */
 export const seed = seedOnce('rfi_number_seq', async (trx) => {
   const refs = await loadRefs(trx);
   const insert = (spec) => insertRfi(trx, refs, spec);

@@ -21,6 +21,14 @@ export const LIVE_STATUSES = Object.freeze([
 /** Statuses that count as construction progress. */
 export const APPROVED_STATUSES = Object.freeze([RFI_STATUS.APPROVED, RFI_STATUS.PARTLY_APPROVED]);
 
+/** How a stretch of one layer shows in the strip view. */
+export const STRIP_STATUS = Object.freeze({
+  APPROVED: 'APPROVED',
+  UNDER_INSPECTION: 'UNDER_INSPECTION',
+  REJECTED: 'REJECTED',
+  NOT_STARTED: 'NOT_STARTED',
+});
+
 /** User roles. */
 export const ROLES = Object.freeze({
   CONTRACTOR: 'CONTRACTOR',
