@@ -1,17 +1,17 @@
+import { addMonths, monthOf, toDateIST } from '@rfi/shared';
 import { clock } from '../../common/clock.js';
 import { loadRefs, seedOnce } from '../seedHelpers.js';
 
-const IST_OFFSET_MS = 5.5 * 3_600_000;
 const FIRST_MONTH_OFFSET = -6;
 
 /**
  * Planned km per month: the last 6 months, the current month, the next 3 months.
- * Against the seeded approvals PKG-1 is on track for EMB and SG and behind for GSB; its upper layers
- * start next month. PKG-2 has all six layers: on track for EMB, behind for GSB, ahead for BC.
+ * Against the seeded approvals PKG-1 is on track for EMB, close to plan for SG and behind for GSB; its
+ * upper layers start next month. PKG-2 has all six layers: on track for EMB, behind for GSB, ahead for BC.
  */
 const PLANS = {
   'PKG-1': {
-    EMB: [2.5, 2.5, 2, 2, 2, 0.6, 0.4, 1.5, 1.5, 1.5],
+    EMB: [2.5, 2.5, 2, 2, 2, 1, 0, 1.5, 1.5, 1.5],
     SG: [1.5, 2, 2, 2, 2, 1.5, 0.5, 1.5, 1.5, 1.5],
     GSB: [1, 1, 1.5, 1.5, 1.5, 1, 0.5, 2, 2, 2],
     WMM: [0, 0, 0, 0, 0, 0, 0, 1, 1.5, 2],
@@ -19,7 +19,7 @@ const PLANS = {
     BC: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
   },
   'PKG-2': {
-    EMB: [3, 1.5, 1, 1, 1, 1, 0.5, 1.5, 1.5, 1.5],
+    EMB: [3, 1.5, 1, 1, 1.5, 1, 0, 1.5, 1.5, 1.5],
     SG: [2, 1.5, 1.5, 1, 0.5, 0.5, 0.5, 1.5, 1.5, 1.5],
     GSB: [0.5, 1, 1.5, 1, 1, 1, 0.5, 1.5, 1.5, 1.5],
     WMM: [0, 0, 1, 0.5, 0.5, 0.5, 0.3, 1, 1, 1.5],
@@ -30,9 +30,8 @@ const PLANS = {
 
 /** Returns the first day of the month a number of months from now (IST), as "YYYY-MM-DD". */
 function monthStart(offset) {
-  const ist = new Date(clock.now().getTime() + IST_OFFSET_MS);
-  const first = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() + offset, 1);
-  return new Date(first).toISOString().slice(0, 10);
+  const currentMonth = monthOf(toDateIST(clock.now()));
+  return `${addMonths(currentMonth, offset)}-01`;
 }
 
 /** Monthly plans of both packages, uploaded by the PM. */

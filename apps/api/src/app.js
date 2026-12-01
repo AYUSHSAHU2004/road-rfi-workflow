@@ -11,6 +11,7 @@ import { config } from './config.js';
 import { attachmentRoutes } from './modules/attachments/attachments.routes.js';
 import { createAuthRoutes } from './modules/auth/auth.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
+import { planRoutes } from './modules/plans/plans.routes.js';
 import { progressRoutes } from './modules/progress/progress.routes.js';
 import { rfiRoutes } from './modules/rfi/rfi.routes.js';
 import { meRoutes } from './modules/users/users.routes.js';
@@ -28,6 +29,7 @@ function createApiRouter() {
   router.use(attachmentRoutes);
   router.use('/rfis', rfiRoutes);
   router.use('/packages', progressRoutes);
+  router.use('/plans', planRoutes);
   return router;
 }
 

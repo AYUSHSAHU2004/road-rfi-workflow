@@ -18,8 +18,8 @@ const describe = (rfi) => `${formatRange(toRange(rfi))} by ${rfi.display_no} (${
 
 /**
  * Throws 409 OVERLAP when another live RFI of the same package and layer shares a metre with the
- * stretch. Two submits at the same moment can both pass; then the database constraint
- * rfis_no_overlap_live refuses the second one.
+ * stretch. Take repo.lockSubmits first, so simultaneous submits are checked one after the other;
+ * the database constraint rfis_no_overlap_live is the safety net.
  * @param {import('knex').Knex} trx
  * @param {{ packageId: number, layerId: number, from: number, to: number, excludeId: number }} stretch
  */

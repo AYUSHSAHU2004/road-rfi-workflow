@@ -91,6 +91,14 @@ export function findRevisionChain(trx, rfiNo) {
   return rfisWithDetails(trx).where('rfis.rfi_no', rfiNo).orderBy('rfis.revision');
 }
 
+/**
+ * Keeps other submits of the same package and layer waiting until the transaction ends. Without it
+ * two overlapping ones could block each other inside the overlap constraint (a deadlock).
+ */
+export function lockSubmits(trx, { packageId, layerId }) {
+  return trx.raw('SELECT pg_advisory_xact_lock(?::int, ?::int)', [packageId, layerId]);
+}
+
 /** Locks all revisions of one RFI number until the transaction ends. */
 export function lockRevisions(trx, rfiNo) {
   return trx('rfis').where({ rfi_no: rfiNo }).orderBy('id').forUpdate().select('id');
@@ -114,6 +122,15 @@ export function findOnStretch(trx, stretch) {
       { column: 'rfis.created_at', order: 'desc' },
       { column: 'rfis.id', order: 'desc' },
     ]);
+}
+
+/** Finds the RFIs, with details, submitted by a moment and not inspected yet, oldest first. */
+export function findWaiting(trx, { packageId, submittedBy }) {
+  return rfisWithDetails(trx)
+    .where('rfis.package_id', packageId)
+    .whereIn('rfis.status', [RFI_STATUS.SUBMITTED, RFI_STATUS.SCHEDULED])
+    .where('rfis.submitted_at', '<=', submittedBy)
+    .orderBy(['rfis.submitted_at', 'rfis.id']);
 }
 
 /** Finds the live RFIs, with details, that overlap a stretch; `excludeId` is left out. */

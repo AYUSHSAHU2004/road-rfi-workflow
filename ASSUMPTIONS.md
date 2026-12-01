@@ -66,3 +66,11 @@
 64. Progress as on a day includes all approvals decided up to the end of that day in IST.
 65. The strip shows one status per stretch: approved (also partly approved) before under inspection (submitted, scheduled, inspected) before rejected before not started. Drafts do not show.
 66. A strip segment lists every RFI on it, also older ones that did not decide its status.
+67. A plan grows evenly from day to day inside a month, and a day counts as a whole: the plan of a month is reached at the end of its last day. Days are IST days.
+68. Equal to today's plan is on track. If the plan was flat (months with 0 km), days behind count from the end of the flat part, because nothing more was asked for until then.
+69. A layer without any plan rows has the status NO_PLAN, a layer with more done than its whole plan AHEAD_OF_PLAN; both without a number of days.
+70. The chart months are the same for all layers of a package and end with the last plan month; approvals after it count in today's figure only.
+71. Any RFI of the next layer except a draft, also a rejected one, ends idleness of its range. Joined idle pieces are dated by their latest approval.
+72. Planned vs actual, the stuck lists and the plans are for PM, ADMIN and ENGINEER; only PM and ADMIN upload plans.
+73. A plan upload adds and overwrites values; it never deletes months that are not in the file. At most 5000 rows at once.
+74. Submits of the same package and layer are handled one after the other, so the later of two overlapping ones is told which RFI is in the way.

@@ -374,6 +374,7 @@ describe('races', () => {
     for (let km = 0; km < ROUNDS; km += 1) {
       const [winner, loser] = await race(km);
       expect([winner.status, ...errorOf(loser)]).toEqual([200, 409, 'OVERLAP']);
+      expect(loser.body.details.conflicts[0].displayNo).toBe(winner.body.displayNo);
       expect((await readRfi(winner.body.id)).status).toBe('SUBMITTED');
     }
     const counts = await db('rfis').select('status').count().groupBy('status').orderBy('status');
@@ -389,6 +390,25 @@ describe('races', () => {
       const [winner, loser] = await race(km, fieldsOf);
       expect([winner.status, ...errorOf(loser)]).toEqual([200, 409, 'OVERLAP']);
     }
+  });
+
+  test('overlapping revisions never block each other: many at once, one winner', async () => {
+    for (let km = 10; km < 14; km += 1) {
+      const drafts = [];
+      for (let i = 0; i < 6; i += 1) {
+        const fields = { rfi_no: `PKG-1/EMB/${km}${i}`, revision: 1 };
+        drafts.push(await draft('EMB', `${km}+${i}00`, `${km}+900`, fields));
+      }
+      const results = await Promise.all(drafts.map((rfi) => submit(rfi)));
+      expect(results.map(errorOf).sort()).toEqual([
+        [200, undefined],
+        ...Array(5).fill([409, 'OVERLAP']),
+      ]);
+    }
+    const { rows } = await db.raw(
+      'SELECT deadlocks FROM pg_stat_database WHERE datname = current_database()',
+    );
+    expect(rows[0].deadlocks).toBe(0);
   });
 
   test('the same draft submitted twice at the same time succeeds once', async () => {

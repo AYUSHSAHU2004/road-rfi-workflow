@@ -1,4 +1,5 @@
 const DAY_MS = 24 * 3_600_000;
+const IST_OFFSET_MS = 5.5 * 3_600_000;
 
 const IST_FORMAT = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Kolkata',
@@ -44,4 +45,14 @@ export function formatDateTimeIST(time) {
  */
 export function endOfDayIST(date) {
   return new Date(new Date(`${date}T00:00:00+05:30`).getTime() + DAY_MS);
+}
+
+/**
+ * Returns the IST day of a time.
+ * @param {string | Date} time
+ * @returns {string} "YYYY-MM-DD"
+ * @example toDateIST('2026-03-05T18:30:00Z') // '2026-03-06'
+ */
+export function toDateIST(time) {
+  return new Date(new Date(time).getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
 }

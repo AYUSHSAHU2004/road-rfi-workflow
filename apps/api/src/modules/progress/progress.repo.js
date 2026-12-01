@@ -5,15 +5,18 @@ const RANGE_COLUMNS = ['layer_id as layerId', 'ch_from as from', 'ch_to as to'];
 /**
  * Finds the approved and partly approved ranges of all layers of a package.
  * @param {import('knex').Knex} trx
- * @param {{ packageId: number, decidedBefore?: Date }} filter
- * @returns {Promise<Array<{ layerId: number, from: number, to: number }>>}
+ * @param {{ packageId: number, decidedBefore?: Date, decidedBy?: Date }} filter decidedBy includes
+ *   the moment itself
+ * @returns {Promise<Array<{ layerId: number, from: number, to: number, decidedAt: Date }>>}
  */
-export function findApprovedRanges(trx, { packageId, decidedBefore }) {
+export function findApprovedRanges(trx, { packageId, decidedBefore, decidedBy }) {
   const query = trx('rfis')
     .where({ package_id: packageId })
     .whereIn('status', APPROVED_STATUSES)
-    .select(RANGE_COLUMNS);
-  return decidedBefore ? query.where('decided_at', '<', decidedBefore) : query;
+    .select('decided_at as decidedAt', ...RANGE_COLUMNS);
+  if (decidedBefore) query.where('decided_at', '<', decidedBefore);
+  if (decidedBy) query.where('decided_at', '<=', decidedBy);
+  return query;
 }
 
 /**

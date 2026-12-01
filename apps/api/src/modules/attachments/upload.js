@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import multer from 'multer';
-import { AppError, badRequest } from '../../common/errors.js';
+import { withUploadErrors } from '../../common/uploadErrors.js';
 import { assertDeclaredType, extensionOf } from './fileTypes.js';
 import { UPLOAD_DIR } from './storage.js';
 
@@ -37,20 +37,8 @@ const upload = multer({
   limits: { fileSize: MAX_FILE_MB * BYTES_PER_MB },
 }).array(FIELD, MAX_FILES);
 
-/** Turns an error of multer or its parser into an AppError. */
-function toUploadError(err) {
-  if (err.code === 'LIMIT_FILE_SIZE') {
-    return new AppError(413, 'FILE_TOO_LARGE', `A file may have at most ${MAX_FILE_MB} MB`);
-  }
-  if (err instanceof multer.MulterError) {
-    return badRequest('INVALID_UPLOAD', `Send up to ${MAX_FILES} files in the field "${FIELD}"`);
-  }
-  // Errors with a code come from the file system; the parser's errors have none.
-  const isUnreadable = !(err instanceof AppError) && err.code === undefined;
-  return isUnreadable ? badRequest('INVALID_UPLOAD', 'The upload could not be read') : err;
-}
-
 /** Middleware: stores the uploaded files and lists them in req.files. */
-export function receiveFiles(req, res, next) {
-  upload(req, res, (err) => next(err && toUploadError(err)));
-}
+export const receiveFiles = withUploadErrors(upload, {
+  maxMb: MAX_FILE_MB,
+  hint: `Send up to ${MAX_FILES} files in the field "${FIELD}"`,
+});

@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 15
+- **Current phase:** 16
 - **Last updated:** 2026-12-01
-- **Next step:** Phase 15 — Planned vs actual, stuck stretches, plan upload
+- **Next step:** Phase 16 — Admin APIs, lookups, audit viewer, demo reset (+ API reference)
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -39,7 +39,7 @@
 - [x] Phase 12 — Workflow transitions, optimistic locking, resubmit
 - [x] Phase 13 — Partial approval + attachments
 - [x] Phase 14 — Progress + strip APIs + panel scenario test
-- [ ] Phase 15 — Planned vs actual, stuck stretches, plan upload
+- [x] Phase 15 — Planned vs actual, stuck stretches, plan upload
 - [ ] Phase 16 — Admin APIs, lookups, audit viewer, demo reset (+ API reference)
 
 **Frontend**
@@ -602,6 +602,46 @@ Demo logins (password `demo123`):
 - **How to verify manually:** `docker compose down -v && docker compose up --build -d`, then the progress of PKG-1 before and after the panel steps.
 - **Known issues / TODO carried forward:** once, `npm test` reported "no tests" for the web app on the dev machine while it was busy; it passed on every later run and in the container.
 - **Notes for next chat:** the panel numbers start at PKG-1/WMM/0001.
+
+### Phase 15 — Planned vs actual, stuck stretches, plan upload
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** the PM's management view: planned vs actual with days behind, idle stretches and waiting RFIs, and the monthly plan upload. Also removed a rare deadlock between submits (Phase 11).
+- **API endpoints added:**
+  - `GET /api/v1/packages/:id/planned-vs-actual` (PM, ADMIN, ENGINEER) — `{ packageId, today, layers: [{ layer, points: [{ month, plannedKm, plannedCumKm, actualCumKm }], todayPlannedKm, todayActualKm, daysBehind, status }] }`
+  - `GET /api/v1/packages/:id/stuck` (PM, ADMIN, ENGINEER) — `{ packageId, idleDays, waitingHours, idle: [{ layer, nextLayer, from, to, fromLabel, toLabel, approvedOn, daysIdle }], waiting: [{ id, displayNo, layer, from, to, fromLabel, toLabel, status, submittedAt, scheduledAt, hoursWaiting, assignedEngineer }] }`
+  - `POST /api/v1/plans/upload` (PM, ADMIN) — multipart CSV in the field `file` (1 MB), or JSON `{ rows: [{ package, layer, month, plannedKm }] }` -> `{ inserted, updated, unchanged }`
+  - `GET /api/v1/plans?packageId=&month=YYYY-MM` (PM, ADMIN, ENGINEER) — `{ items: [{ id, package, layer, month, plannedKm, uploadedBy, uploadedAt }] }`
+- **Formulas** (`modules/progress/planMath.js`, pure, in metres and IST days):
+  - Cumulative plan: running sum of the months; months without a row count 0. Actual at a month: merged approved length decided before the end of that month in IST; null for future months.
+  - Plan inside a month: grows evenly; planned at a day = sum before + month x (day / days of the month).
+  - `daysBehind` = today - D, D = the day the plan reaches today's actual, rounded up to a whole day. Positive = behind, 0 = on track, negative = ahead.
+  - Flat parts of a plan (months with 0): equal to today's plan is on track; when behind, D is the end of the flat part; when ahead, D is the first day the plan gets there.
+  - Status: BEHIND, ON_TRACK, AHEAD; AHEAD_OF_PLAN (more done than the whole plan) and NO_PLAN (no rows) with `daysBehind` null.
+  - Months: from the first plan month or approval of the package to the last plan month, the same for all layers; without a plan until the current month.
+- **Stuck:** idle = approved at least `STUCK_IDLE_DAYS` ago, minus every range of the next layer with any RFI except drafts; neighbouring pieces are joined and dated by their latest approval; BC is never idle. Waiting = SUBMITTED or SCHEDULED and submitted at least `WAITING_HOURS` ago.
+- **Config keys:** `STUCK_IDLE_DAYS` (30), `WAITING_HOURS` (48)
+- **CSV format:** header exactly `package,layer,month,planned_km`; month `YYYY-MM` (2000 to 2099); planned_km 0 to 99999.999 with at most 3 decimals, plain digits; no quotes; cells trimmed, blank lines skipped, CRLF and the byte order mark of Excel are fine; at most 5000 rows.
+- **Error codes added:** 422 `PLAN_INVALID` with `details.rows = [{ line, errors }]`, nothing saved (a package that is not visible looks like one that does not exist); 413 `FILE_TOO_LARGE`, 400 `INVALID_UPLOAD`
+- **Audit:** entity `plan`, id of the plan row; CREATE with package, layer, month and km, UPDATE `planned_km` old -> new. Unchanged values write nothing.
+- **Submit fix:** submits of the same package and layer now wait for each other (`repo.lockSubmits`, an advisory lock). Before, two overlapping revisions could deadlock (3 of 1000 races under load): still one winner, but the loser waited a second and got CONCURRENT_CHANGE. Now it gets the OVERLAP message with the RFI in the way; 1000 races without a deadlock.
+- **Files added / changed:**
+  - `apps/api/src/modules/progress`: `planMath.js`, `plannedVsActual.service.js`, `stuck.service.js`, `progress.{repo,controller,routes}.js`
+  - `apps/api/src/modules/plans`: `plans.{routes,controller,service,repo,schemas}.js`, `planCsv.js`, `planRules.js`
+  - `apps/api/src`: `common/uploadErrors.js` (shared by both uploads), `modules/attachments/upload.js`, `modules/rfi/{rfi.repo,rfi.service}.js`, `modules/rfi/rules/overlapRule.js`, `app.js`, `db/seeds/05_monthly_plans.js`
+  - `packages/shared/src`: `months.js`, `time.js` (`toDateIST`)
+  - Tests: `apps/api/tests/unit/{planMath,planCsv}.test.js`, `apps/api/tests/integration/{plans,management,rfi.submit}.test.js`, `packages/shared/tests/months.test.js`
+- **DB changes (migrations):** none
+- **Seeds:** the EMB plans now equal what is approved and plan nothing in the current month, so EMB shows ON_TRACK on every day of it.
+- **Tests:** 557 integration tests passing (67 new) — `npm run test:e2e`; 626 unit tests passing (API 135, web 45, shared 446) — `npm test`. Both also in a `node:20` container. Deliberate mistakes (isolated copy): all caught; two survived at first and led to new tests.
+- **How to verify manually:** with Docker and the seed data as pm@demo.com: PKG-1 GSB BEHIND, PKG-2 BC AHEAD; `/stuck` of PKG-1 lists SG 5+000 to 6+000 and GSB 0+000 to 3+000 (idle) and three waiting RFIs.
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - JSON rows use `plannedKm`, the CSV column is `planned_km`. `line` counts JSON rows from 1.
+  - `@rfi/shared` has month helpers (`monthOf`, `addMonths`, `listMonths`, `daysInMonth`, `endOfMonthIST`) for the charts.
+  - For another upload use `withUploadErrors(multer(...), { maxMb, hint })`.
+  - `findApprovedRanges` also returns `decidedAt`; `decidedBy` includes the moment, `decidedBefore` does not.
 
 ---
 

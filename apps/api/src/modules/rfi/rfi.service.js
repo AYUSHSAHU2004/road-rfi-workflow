@@ -177,6 +177,7 @@ export async function applyTransition(trx, change) {
 async function checkStretch(trx, row) {
   const stretch = { packageId: row.package_id, from: row.ch_from, to: row.ch_to };
   await checkLayerBelowApproved(trx, { ...stretch, layer: { seq: row.layer_seq } });
+  await repo.lockSubmits(trx, { packageId: row.package_id, layerId: row.layer_id });
   await checkNoOverlap(trx, { ...stretch, layerId: row.layer_id, excludeId: row.id });
 }
 
