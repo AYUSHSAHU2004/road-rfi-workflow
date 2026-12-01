@@ -4,18 +4,24 @@ import { z } from 'zod';
 
 const ROOT_ENV_FILE = fileURLToPath(new URL('../../../.env', import.meta.url));
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// URL' }),
-  JWT_SECRET: z.string().min(1),
-  JWT_REFRESH_SECRET: z.string().min(1),
-  WEB_ORIGIN: z.url().default('http://localhost:3000'),
-  UPLOAD_DIR: z.string().min(1).default('./uploads'),
-  STUCK_IDLE_DAYS: z.coerce.number().int().positive().default(30),
-  WAITING_HOURS: z.coerce.number().int().positive().default(48),
-  DEMO_MODE: z.stringbool().default(false),
-});
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// URL' }),
+    JWT_SECRET: z.string().min(1),
+    JWT_REFRESH_SECRET: z.string().min(1),
+    WEB_ORIGIN: z.url().default('http://localhost:3000'),
+    UPLOAD_DIR: z.string().min(1).default('./uploads'),
+    STUCK_IDLE_DAYS: z.coerce.number().int().positive().default(30),
+    WAITING_HOURS: z.coerce.number().int().positive().default(48),
+    DEMO_MODE: z.stringbool().default(false),
+    COOKIE_SECURE: z.stringbool().optional(),
+  })
+  .transform(({ COOKIE_SECURE, ...env }) => ({
+    ...env,
+    COOKIE_SECURE: COOKIE_SECURE ?? env.NODE_ENV === 'production',
+  }));
 
 /**
  * Validates environment variables and returns a frozen config object.

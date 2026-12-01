@@ -14,6 +14,15 @@ describe('parseConfig', () => {
     expect(Object.isFrozen(config)).toBe(true);
   });
 
+  test.each([
+    [{}, false],
+    [{ NODE_ENV: 'production' }, true],
+    [{ NODE_ENV: 'production', COOKIE_SECURE: 'false' }, false],
+    [{ COOKIE_SECURE: 'true' }, true],
+  ])('%j sets COOKIE_SECURE to %s', (env, expected) => {
+    expect(parseConfig({ ...validEnv, ...env }).COOKIE_SECURE).toBe(expected);
+  });
+
   test('names every missing variable', () => {
     expect(() => parseConfig({ JWT_SECRET: 'a' })).toThrow(
       /DATABASE_URL: is required[\s\S]*JWT_REFRESH_SECRET: is required/,

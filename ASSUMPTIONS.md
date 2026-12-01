@@ -28,3 +28,8 @@
 26. EMB is seeded without gaps on 0+000 to 12+000, because SG is approved on all of it and needs EMB below.
 27. `scheduled_at` is the date and time of the planned site visit, not the moment it was planned.
 28. Monthly plans are seeded for the last 6 months, the current month and the next 3 months; months follow IST.
+29. A disabled account gets ACCOUNT_DISABLED only with the right password, so the answer does not reveal which emails exist.
+30. The refresh cookie is secure when NODE_ENV is production, unless COOKIE_SECURE says otherwise. Docker Compose sets COOKIE_SECURE=false, because it serves plain http and some browsers would drop the cookie.
+31. The packages of a user are those they may see: contractors by company, engineers and PMs by assignment, admins all.
+32. A missing, malformed or wrongly signed access token is UNAUTHENTICATED; only a valid but old one is TOKEN_EXPIRED. Refresh problems of any kind, also a disabled account, are INVALID_REFRESH.
+33. All login attempts count for the limit of 5 per minute and IP, also successful ones. The counter is in memory, per API process.

@@ -8,12 +8,19 @@ import { logger } from './common/logger.js';
 import { notFound } from './common/notFound.js';
 import { requestId } from './common/requestId.js';
 import { config } from './config.js';
+import { createAuthRoutes } from './modules/auth/auth.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
+import { meRoutes } from './modules/users/users.routes.js';
+
+/** nginx (or the Vite proxy) is the one proxy in front of the API; needed for req.ip. */
+const PROXY_HOPS = 1;
 
 /** Builds the router holding every /api/v1 feature. */
 function createApiRouter() {
   const router = express.Router();
   router.use('/health', healthRoutes);
+  router.use('/auth', createAuthRoutes());
+  router.use('/me', meRoutes);
   return router;
 }
 
@@ -23,6 +30,7 @@ function createApiRouter() {
  */
 export function createApp() {
   const app = express();
+  app.set('trust proxy', PROXY_HOPS);
 
   app.use(requestId);
   app.use(pinoHttp({ logger, genReqId: (req) => req.id }));

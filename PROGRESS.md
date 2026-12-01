@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 9
+- **Current phase:** 10
 - **Last updated:** 2026-12-01
-- **Next step:** Phase 9 — Auth and users
+- **Next step:** Phase 10 — Audit service + RFI drafts and reads
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -33,7 +33,7 @@
 - [x] Phase 8 — Seed data (panel set-up + realistic data + plans)
 
 **Backend**
-- [ ] Phase 9 — Auth and users
+- [x] Phase 9 — Auth and users
 - [ ] Phase 10 — Audit service + RFI drafts and reads
 - [ ] Phase 11 — Submit: layer rule, overlap rule, numbering
 - [ ] Phase 12 — Workflow transitions, optimistic locking, resubmit
@@ -363,6 +363,41 @@ Demo logins (password `demo123`):
   - `scheduled_at` is the date and time of the site visit; `assigned_engineer_id` is set from SCHEDULED on. `version` is 1 plus one per status change.
   - Seed dates use the clock, so a test that freezes it gets stable data.
 
+### Phase 9 — Auth and users
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** login, refresh, logout, `/me`, and the middleware and scope helpers for every later route.
+- **API endpoints added:**
+  - `POST /api/v1/auth/login` `{ email, password }` — `{ accessToken, user: { id, name, email, role, company: { id, name, type }, packages: [{ id, code, name }] } }` and the refresh cookie; writes a LOGIN audit row (entity `user`)
+  - `POST /api/v1/auth/refresh` — `{ accessToken }` from the cookie
+  - `POST /api/v1/auth/logout` — clears the cookie, 204
+  - `GET /api/v1/me` — the user as in the login response
+- **Tokens:** access token 15 minutes (`{ sub, role, companyId }`), sent as `Authorization: Bearer`. Refresh token 7 days (`{ sub, type: "refresh" }`), cookie `rfi_refresh`: httpOnly, path `/api/v1/auth`, sameSite lax, secure by `COOKIE_SECURE`.
+- **Error codes:** 401 `INVALID_CREDENTIALS`, `ACCOUNT_DISABLED`, `UNAUTHENTICATED`, `TOKEN_EXPIRED`, `INVALID_REFRESH`; 403 `FORBIDDEN_ROLE`; 404 `NOT_FOUND` (package not visible); 429 `TOO_MANY_ATTEMPTS`
+- **Middleware and helpers:**
+  - `requireAuth` (`common/auth.js`) — sets `req.user = { id, name, role, companyId, packageIds }` from the database
+  - `requireRole('ENGINEER', ...)` (`common/auth.js`) — after `requireAuth`
+  - `visiblePackageIds(user, trx)`, `listVisiblePackages(user, trx)`, `assertPackageVisible(user, packageId, trx)` (`common/scope.js`)
+  - Route order: `router.post('/', requireAuth, requireRole('CONTRACTOR'), validate({ body }), controller)`
+- **Files added / changed:**
+  - `apps/api/src/common`: `auth.js`, `scope.js`, `tokens.js`
+  - `apps/api/src/modules`: `auth/{routes,controller,service,schemas}`, `users/{routes,controller,service,repo}`, `audit/audit.repo.js`
+  - `apps/api/src`: `app.js` (routes, trust proxy), `config.js` (`COOKIE_SECURE`)
+  - `apps/api/tests`: `integration/{auth,scope}.test.js`, `helpers/auth.js`, `unit/config.test.js`
+  - Root: `docker-compose.yml`, `.env.example` (`COOKIE_SECURE`), `package-lock.json`; `apps/api/package.json` (`jsonwebtoken`, `express-rate-limit`)
+- **DB changes (migrations):** none
+- **Tests:** 122 integration tests passing (schema 51, seed 14, auth and scope 57) — `npm run test:e2e`; 498 unit tests passing (API 33, web 45, shared 420) — `npm test`. Both also in a `node:20` container. Ten deliberate security mistakes were all caught. Login, refresh and logout also checked through nginx and in a browser.
+- **How to verify manually:** with Docker running, `POST /api/v1/auth/login` as contractor1@demo.com / demo123 and `GET /api/v1/me` with the token (commands in the phase's chat message).
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - Tests: `bearer(user)` from `tests/helpers/auth.js` gives the Authorization header without a login. Call `createApp()` per test file or test; each app has its own login counter (5 per minute and IP, successful logins count too).
+  - Role and packages come from the database on every request, never from the token.
+  - A contractor's packages come from their company; rows in `user_packages` do not widen it. Use `visiblePackageIds`, not `req.user.packageIds`.
+  - `insertAudit` (`modules/audit/audit.repo.js`) has no old and new values yet; Phase 10 builds the audit service on it.
+  - Token times use the injectable clock; the login limiter uses the real time.
+  - Express trusts one proxy (nginx), so `req.ip` is the address nginx saw.
+
 ---
 
 ## Open issues / TODO (running list)
@@ -374,6 +409,9 @@ Demo logins (password `demo123`):
 - The Docker health check writes one request log line every 10 s; leave `/health` out of the request log (Phase 24).
 - The JWT secrets have public default values in `docker-compose.yml`, so the demo starts without `.env`; a real deployment must set its own and set `DEMO_MODE=false`, or it gets the demo logins (Phase 24).
 - The API connects as the database owner, who could drop the audit triggers. For a real deployment use a second role without ownership (Phase 24).
+- Port 4000 is published next to nginx. A client that calls it directly can fake `X-Forwarded-For` and get around the login limit; do not publish it in a real deployment (Phase 24).
+- Docker Compose sets `COOKIE_SECURE=false` because it serves plain http; set it to true behind https (Phase 24).
+- Logout only clears the cookie; a copied refresh token stays valid until it expires or the account is disabled (Phase 24).
 - PHASE_PROMPTS.md (named in the original template) is not in the repo.
 - Assumptions proposed in chat, to confirm and copy to ASSUMPTIONS.md in their phases: (a) partial approval shrinks the RFI's range to the approved part, the original stays in the audit log; (b) one revision counter per base number, leftovers R1 and R2, then resubmitting R1 gives R3; (c) the layer-below check uses merged approved ranges, EMB has no layer below; (d) overlap and layer rules are checked on submit, not for drafts.
 
