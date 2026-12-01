@@ -1,1 +1,3 @@
+export * from './chainage.js';
 export * from './constants.js';
+export * from './intervals.js';

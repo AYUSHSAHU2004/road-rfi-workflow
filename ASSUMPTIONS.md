@@ -12,3 +12,5 @@
 10. In Docker Compose the database address, API port and upload folder are fixed; those values in `.env` apply only when running on the host. Everything else has a default that `.env` can override.
 11. The web container starts only when the API is healthy, so a failed migration stops the start instead of showing a broken page.
 12. Docker Compose runs the API with NODE_ENV=production and DEMO_MODE=true by default.
+13. Chainage text may have leading zeros in the km part ("012+030" is 12+030) and spaces around it, but none inside.
+14. Empty or reversed ranges (to <= from) are ignored in the interval functions; an empty range is never contained in or intersecting another one.

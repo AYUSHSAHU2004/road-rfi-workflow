@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 5
+- **Current phase:** 6
 - **Last updated:** 2026-12-01
-- **Next step:** Phase 5 — Shared: chainage + intervals (+ tests)
+- **Next step:** Phase 6 — Shared: state machine (+ tests)
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -25,7 +25,7 @@
 - [x] Phase 4 — Docker Compose, one-command start
 
 **Core logic**
-- [ ] Phase 5 — Shared: chainage + intervals (+ tests)
+- [x] Phase 5 — Shared: chainage + intervals (+ tests)
 - [ ] Phase 6 — Shared: state machine (+ tests)
 
 **Database**
@@ -85,6 +85,7 @@ docker compose down -v       # stop and delete all data
 npm run dev -w @rfi/api      # API only, needs .env and Postgres
 npm run dev -w @rfi/web      # web only, http://localhost:3000, proxies /api to port 4000
 npm test                     # unit tests
+npm run test:coverage        # coverage of the shared chainage and interval functions (min. 95%)
 npm run test:e2e             # integration tests (needs Docker)
 ```
 
@@ -205,6 +206,42 @@ Demo logins (password `demo123`): contractor1@demo.com, contractor2@demo.com, en
   - nginx uses a variable in `proxy_pass` with Docker's DNS on purpose: with a plain name, a new API container address gave 502 until web was restarted.
   - The API image copies only `src`, `knexfile.js` and the entrypoint of `apps/api`, and only `src` of `packages/shared`. Anything else needed at run time must be added to the Dockerfile.
   - After changing code, use `docker compose up --build`.
+
+### Phase 5 — Shared: chainage + intervals
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** pure chainage and interval functions in `packages/shared`, exported from `@rfi/shared`. No DB, Express or React.
+- **Exported functions:**
+  - `parseChainage(text)` — km+m text to integer metres; throws `ChainageError`
+  - `formatChainage(metres)` — metres to km+m text; throws `RangeError` on a negative or non-integer value
+  - `formatRange({ from, to })` — "10+500 to 10+700"
+  - `isValidChainage(text)` — true/false without throwing, for inputs
+  - `ChainageError` — error class, code `INVALID_CHAINAGE`
+  - `normalize(ranges)` — copies without empty or invalid ranges
+  - `merge(ranges)` — sorted, overlapping and touching ranges joined
+  - `clip(range, bounds)` — the shared part, or null
+  - `gaps(covered, target)` — parts of the target not covered, in order
+  - `subtract(ranges, removeRanges)` — parts of the ranges not removed
+  - `totalLength(ranges)` — metres, overlaps counted once
+  - `intersects(a, b)` — share any metre (touching does not)
+  - `contains(outer, inner)` — inner fully inside outer
+  - `splitAt(range, points)` — pieces of a range cut at the points inside it
+- **Files added / changed:**
+  - `packages/shared`: `src/{chainage,intervals,index}.js`, `tests/{chainage,intervals}.test.js`, `jest.config.js` (coverage files and 95% threshold), `package.json` (`test:coverage`)
+  - `apps/web`: `src/lib/chainage.js` (re-exports instead of the stub), `tests/lib/chainage.test.js`
+  - Root: `package.json` (`test:coverage`)
+- **API endpoints added:** none
+- **DB changes (migrations):** none
+- **Tests:** 227 passing, 0 failing (API 29, web 45, shared 153) — command used: `npm test`. Coverage of `chainage.js` and `intervals.js`: 100% statements, branches, functions and lines — command used: `npm run test:coverage` (fails below 95%). Also clean `npm ci`, lint, tests, coverage and web build in a `node:20` container, both Docker images, and 200,000 random rounds against a metre-by-metre brute force (one-off script, not in the repo).
+- **How to verify manually:** in `packages/shared`: `node --input-type=module -e "import { gaps, formatRange } from '@rfi/shared'; process.stdout.write(gaps([{ from: 10000, to: 10500 }, { from: 10700, to: 11000 }], { from: 10000, to: 11000 }).map(formatRange).join())"` prints `10+500 to 10+700`.
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - Ranges are `{ from, to }`. Database rows have other names: map them first (`{ from: row.ch_from, to: row.ch_to }`). Extra fields are dropped.
+  - `gaps` is `subtract([target], covered)`; `subtract` merges both lists, so touching input ranges come back as one.
+  - Results never share objects with the input, and inputs are never changed.
+  - `ChainageError` is not known to the API error handler yet. Parse chainage in the Zod schemas so it becomes a `VALIDATION_ERROR` per field.
+  - `parseChainage` knows nothing about packages: check 0+000 to 20+000 and from < to in the API.
 
 ---
 
