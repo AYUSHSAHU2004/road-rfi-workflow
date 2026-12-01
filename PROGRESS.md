@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 3
+- **Current phase:** 4
 - **Last updated:** 2026-12-01
-- **Next step:** Phase 3 — Web skeleton
+- **Next step:** Phase 4 — Docker Compose, one-command start
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -21,7 +21,7 @@
 **Setup**
 - [x] Phase 1 — Monorepo and tooling
 - [x] Phase 2 — API skeleton (Express, errors, validation, clock, health)
-- [ ] Phase 3 — Web skeleton (Vite, Tailwind, router, query, API client)
+- [x] Phase 3 — Web skeleton (Vite, Tailwind, router, query, API client)
 - [ ] Phase 4 — Docker Compose, one-command start
 
 **Core logic**
@@ -80,6 +80,7 @@
 ```bash
 docker compose up            # app on http://localhost:3000, API on /api/v1
 npm run dev -w @rfi/api      # API only, needs .env and Postgres
+npm run dev -w @rfi/web      # web only, http://localhost:3000, proxies /api to port 4000
 npm test                     # unit tests
 npm run test:e2e             # integration tests (needs Docker)
 ```
@@ -151,6 +152,32 @@ Demo logins (password `demo123`): contractor1@demo.com, contractor2@demo.com, en
   - `config.js` reads the root `.env`; real environment variables win. `tests/setupEnv.js` fixes the test values, and its DB URL points nowhere: integration tests must set their own before importing the app.
   - Each `clock.now()` call returns a new Date; never call `new Date()` for "now".
 
+### Phase 3 — Web skeleton
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** React app shell: Vite dev server with API proxy, Tailwind with status colours, route table, TanStack Query, API client with in-memory token, format helpers, Home page showing API health, NotFound page. No business screens.
+- **Files added / changed:**
+  - `apps/web`: `index.html`, `postcss.config.js`, `tailwind.config.js`, `vite.config.js` (proxy, test setup file), `package.json` (dependencies, `build` script)
+  - `apps/web/src`: `main.jsx`, `App.jsx`, `index.css`, `api/{client,queryClient,tokenStore}.js`, `lib/{chainage,format}.js`, `pages/{Home,NotFound,Placeholder}.jsx`, `components/.gitkeep`
+  - `apps/web/tests`: `setup.js`, `App.test.jsx`, `api/{client,queryClient}.test.js`, `lib/format.test.js`; removed `placeholder.test.jsx`
+  - Root: `package-lock.json`
+- **Routes defined:** `/` (Home), `/login`, `/rfis`, `/rfis/new`, `/rfis/:id`, `/queue`, `/dashboard`, `/strip`, `/stuck`, `/plans`, `/admin/*` (all placeholders), anything else is NotFound
+- **API endpoints added:** none
+- **DB changes (migrations):** none
+- **Tests:** 74 passing, 0 failing (API 29, web 44, shared 1) — command used: `npm test`. Also clean `npm ci`, lint, tests and web build in a `node:20` container.
+- **How to verify manually:** `npm run dev -w @rfi/web`, open `http://localhost:3000`. Checked in a browser: "API: ok" with API and database up; "API: down" with the API stopped and with only the database stopped (503); `/no-such-page` shows NotFound.
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - Versions: Tailwind 3 (uses `tailwind.config.js`; Tailwind 4 does not need it), jest-dom 6 (8 needs Node 22), React Router 7 in declarative mode, Recharts 3.
+  - `apiFetch` sends JSON only; file upload (FormData) needs an addition when attachments get a UI. It does not take an AbortSignal yet.
+  - Client-only error codes: `NETWORK_ERROR` (status 0) and `UNEXPECTED_RESPONSE` (reply without our error shape, for example the Vite proxy's empty 500 when the API is stopped).
+  - Status colours are classes such as `bg-status-approved`, `bg-status-atRisk`; opacity works (`bg-status-approved/10`). Write class names in full, Tailwind cannot see names built from strings.
+  - Pass `now` to `formatAge` in tests. The date helpers throw on an invalid date; callers handle missing values.
+  - `lib/chainage.js` is a stub that throws; Phase 5 replaces it with a re-export from `@rfi/shared`.
+  - Web tests live in `apps/web/tests`, mirroring `src`. Component tests stub `fetch` and render `App` in a `MemoryRouter`.
+  - Failing queries retry once, so "API: down" appears about a second after the first failure.
+
 ---
 
 ## Open issues / TODO (running list)
@@ -159,6 +186,7 @@ Demo logins (password `demo123`): contractor1@demo.com, contractor2@demo.com, en
 - Dev machine: the repo is inside OneDrive, which can lock files in `node_modules`.
 - `npm audit`: 19 moderate findings, all through `glob`/`minimatch` in Jest and nodemon (dev only; `npm audit fix` does not resolve them). Production dependencies: 0.
 - Knex prints its own connection warnings as plain text next to the JSON logs (Phase 24).
+- The Vite proxy target is fixed to `http://localhost:4000`; make it configurable if the dev server runs inside a container (Phase 4).
 - PHASE_PROMPTS.md (named in the original template) is not in the repo.
 - Assumptions proposed in chat, to confirm and copy to ASSUMPTIONS.md in their phases: (a) partial approval shrinks the RFI's range to the approved part, the original stays in the audit log; (b) one revision counter per base number, leftovers R1 and R2, then resubmitting R1 gives R3; (c) the layer-below check uses merged approved ranges, EMB has no layer below; (d) overlap and layer rules are checked on submit, not for drafts.
 

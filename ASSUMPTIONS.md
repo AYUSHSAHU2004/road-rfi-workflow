@@ -5,3 +5,7 @@
 3. Malformed requests are client errors, not 500: invalid JSON is 400 INVALID_JSON, a body over 1 MB is 413 PAYLOAD_TOO_LARGE, other unreadable requests are BAD_REQUEST with a 4xx status.
 4. An incoming X-Request-Id is used only if it has 1 to 128 letters, digits, `_`, `.` or `-`; otherwise a new UUID is generated.
 5. Authorization, Cookie and Set-Cookie headers are never written to the logs.
+6. The UI shows dates as "05 Mar 2026" and times as "05 Mar 2026, 14:30 IST" (24-hour clock).
+7. Ages show two units: "2 d 4 h", below a day "4 h 10 min", below an hour "10 min". A time in the future shows "0 min".
+8. "API: down" also covers an API that answers but cannot reach the database (503).
+9. A reply that is not in our error format (for example from a proxy) becomes the error code UNEXPECTED_RESPONSE in the web app.
