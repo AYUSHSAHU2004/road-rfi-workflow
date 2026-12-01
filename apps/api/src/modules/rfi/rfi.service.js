@@ -6,9 +6,13 @@ import { db } from '../../db/knex.js';
 import { listAudit, record, recordChanges } from '../audit/audit.service.js';
 import { findLayerByCode } from '../layers/layers.repo.js';
 import { findPackageById } from '../packages/packages.repo.js';
+import { nextRfiNo } from './numbering.js';
 import { toDto, toShortDto } from './rfi.mapper.js';
 import * as repo from './rfi.repo.js';
 import { RANGE_MESSAGE } from './rfi.schemas.js';
+import { checkLayerBelowApproved } from './rules/layerRule.js';
+import { checkNoOverlap } from './rules/overlapRule.js';
+import { assertTransition } from './rules/transitionRule.js';
 
 const ENTITY = 'rfi';
 const DRAFT_COLUMNS = ['package_id', 'layer_id', 'ch_from', 'ch_to', 'description'];
@@ -131,6 +135,53 @@ export function deleteDraft(user, id, requestId) {
     await lockDraft(trx, user, id);
     const row = await repo.deleteById(trx, id);
     await record(trx, { ...auditContext(user, id, requestId), action: 'DELETE', oldValue: row });
+  });
+}
+
+/** Throws unless the layer below is approved and no live RFI overlaps the stretch. */
+async function checkStretch(trx, row) {
+  const stretch = { packageId: row.package_id, from: row.ch_from, to: row.ch_to };
+  await checkLayerBelowApproved(trx, { ...stretch, layer: { seq: row.layer_seq } });
+  await checkNoOverlap(trx, { ...stretch, layerId: row.layer_id, excludeId: row.id });
+}
+
+/** Takes a number for a first submit; a revision keeps the one it has. */
+function resolveRfiNo(trx, row) {
+  if (row.rfi_no !== null) return row.rfi_no;
+  return nextRfiNo(trx, {
+    packageId: row.package_id,
+    packageCode: row.package_code,
+    layerId: row.layer_id,
+    layerCode: row.layer_code,
+  });
+}
+
+/**
+ * Submits a draft for inspection.
+ * @param {object} user req.user
+ * @param {number} id
+ * @param {string} requestId
+ */
+export function submit(user, id, requestId) {
+  return db.transaction(async (trx) => {
+    const before = await findVisible(trx, user, id, { forUpdate: true });
+    assertTransition(before.status, RFI_STATUS.SUBMITTED, user.role);
+    await checkStretch(trx, before);
+
+    const now = clock.now();
+    const after = await repo.update(trx, id, {
+      status: RFI_STATUS.SUBMITTED,
+      rfi_no: await resolveRfiNo(trx, before),
+      submitted_at: now,
+      version: before.version + 1,
+      updated_at: now,
+    });
+
+    const context = auditContext(user, id, requestId);
+    const status = { field: 'status', oldValue: before.status, newValue: after.status };
+    await record(trx, { ...context, ...status, action: 'STATUS_CHANGE' });
+    await recordChanges(trx, { ...context, before, after, fields: ['rfi_no'] });
+    return toDto(await repo.findById(trx, id));
   });
 }
 

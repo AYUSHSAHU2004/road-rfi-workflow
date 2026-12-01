@@ -25,3 +25,4 @@ rfiRoutes.put(
   controller.updateDraft,
 );
 rfiRoutes.delete('/:id', contractorOnly, withId, controller.deleteDraft);
+rfiRoutes.post('/:id/submit', contractorOnly, withId, controller.submit);

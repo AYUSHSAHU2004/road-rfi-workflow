@@ -1,11 +1,11 @@
 /** Helpers for the demo seeds. They live outside seeds/, where Knex would run them as a seed. */
 import { parseChainage } from '@rfi/shared';
 import { clock } from '../common/clock.js';
+import { formatRfiNo } from '../modules/rfi/numbering.js';
 
 const HOUR_MS = 3_600_000;
 const HOURS_PER_DAY = 24;
 const STAGE_COLUMNS = ['submitted_at', 'scheduled_at', 'inspected_at', 'decided_at'];
-const NUMBER_DIGITS = 4;
 
 /** Returns the time a number of hours ago; a negative number is in the future. */
 export function hoursAgo(hours) {
@@ -127,8 +127,9 @@ async function numberFirstRevisions(trx) {
     const prefix = `${pkg}/${layer}`;
     const number = sequences.get(prefix)?.next_no ?? 1;
     sequences.set(prefix, { package_id, layer_id, next_no: number + 1 });
-    const rfiNo = `${prefix}/${String(number).padStart(NUMBER_DIGITS, '0')}`;
-    await trx('rfis').where({ id }).update({ rfi_no: rfiNo });
+    await trx('rfis')
+      .where({ id })
+      .update({ rfi_no: formatRfiNo(pkg, layer, number) });
   }
   return [...sequences.values()];
 }

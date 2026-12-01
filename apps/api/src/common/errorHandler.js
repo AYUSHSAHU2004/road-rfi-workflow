@@ -3,7 +3,17 @@ import { AppError, badRequest, conflict } from './errors.js';
 import { logger } from './logger.js';
 
 const PG_ERRORS = {
-  '23P01': () => conflict('OVERLAP', 'The chainage range overlaps an existing record'),
+  '23P01': () =>
+    conflict(
+      'OVERLAP',
+      'Another RFI on this stretch was submitted at the same time. Refresh and check.',
+    ),
+  // A deadlock: Postgres cancelled this transaction, the other one goes on.
+  '40P01': () =>
+    conflict(
+      'CONCURRENT_CHANGE',
+      'Someone else changed the same data at the same time. Refresh and try again.',
+    ),
   // A NUL character, which Postgres cannot store in text.
   22021: () => badRequest('INVALID_TEXT', 'The text contains a character that is not allowed'),
   23505: () => conflict('DUPLICATE', 'A record with the same value already exists'),

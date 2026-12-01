@@ -16,6 +16,11 @@ export async function deleteDraft(req, res) {
   res.status(204).end();
 }
 
+/** POST /rfis/:id/submit */
+export async function submit(req, res) {
+  res.json(await rfiService.submit(req.user, req.params.id, req.id));
+}
+
 /** GET /rfis */
 export async function list(req, res) {
   res.json(await rfiService.list(req.user, req.query));

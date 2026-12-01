@@ -38,3 +38,8 @@
 36. The API requires a description (1 to 2000 characters), although the database allows none.
 37. Editing a draft does not need a version: edits are applied one after the other, and each adds 1 to `version`. An edit without changes does nothing.
 38. In lists, RFIs without a submission date come last. The chainage window keeps every RFI that shares at least one metre with it.
+39. The layer rule is checked before the overlap rule, so an RFI that breaks both gets LAYER_NOT_READY.
+40. The OVERLAP message names the whole range of each RFI in the way, not only the shared part.
+41. Submitting does not check the package bounds again; the draft was already checked.
+42. Layer and overlap rules apply on submit only. Drafts may overlap anything.
+43. The layer below counts where its approved and partly approved ranges, merged, cover the stretch; EMB needs nothing below.

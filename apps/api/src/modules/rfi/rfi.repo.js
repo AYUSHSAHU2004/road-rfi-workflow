@@ -1,3 +1,5 @@
+import { APPROVED_STATUSES, LIVE_STATUSES } from '@rfi/shared';
+
 /** SQL of the number people see: PKG1/GSB/0042, PKG1/GSB/0042/R1 or DRAFT-7. */
 const DISPLAY_NO = `COALESCE(rfis.rfi_no, 'DRAFT-' || rfis.id)
   || CASE WHEN rfis.revision > 0 THEN '/R' || rfis.revision ELSE '' END`;
@@ -37,6 +39,13 @@ function applyFilters(query, { packageId, layerCode, status, from, to, q }) {
   return query;
 }
 
+/** Keeps the RFIs of one package and layer that share a metre with the stretch. */
+function whereOnStretch(query, { packageId, layerId, from, to }) {
+  return query
+    .where({ 'rfis.package_id': packageId, 'rfis.layer_id': layerId })
+    .whereRaw('rfis.ch_range && int4range(?, ?)', [from, to]);
+}
+
 /** Inserts an RFI and returns the plain row. */
 export async function insert(trx, values) {
   const [row] = await trx('rfis').insert(values).returning('*');
@@ -74,6 +83,24 @@ export function findByIds(trx, ids) {
 /** Finds all revisions of one RFI number, oldest first. */
 export function findRevisionChain(trx, rfiNo) {
   return rfisWithDetails(trx).where('rfis.rfi_no', rfiNo).orderBy('rfis.revision');
+}
+
+/**
+ * Finds the approved and partly approved ranges that reach into a stretch.
+ * @returns {Promise<Array<{ from: number, to: number }>>}
+ */
+export function findApprovedRanges(trx, stretch) {
+  return whereOnStretch(trx('rfis'), stretch)
+    .whereIn('status', APPROVED_STATUSES)
+    .select('ch_from as from', 'ch_to as to');
+}
+
+/** Finds the live RFIs, with details, that overlap a stretch; `excludeId` is left out. */
+export function findLiveOverlaps(trx, { excludeId, ...stretch }) {
+  return whereOnStretch(rfisWithDetails(trx), stretch)
+    .whereIn('rfis.status', LIVE_STATUSES)
+    .whereNot('rfis.id', excludeId)
+    .orderBy('rfis.ch_from');
 }
 
 /**

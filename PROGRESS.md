@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 11
+- **Current phase:** 12
 - **Last updated:** 2026-12-01
-- **Next step:** Phase 11 — Submit: layer rule, overlap rule, numbering
+- **Next step:** Phase 12 — Workflow transitions, optimistic locking, resubmit
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -35,7 +35,7 @@
 **Backend**
 - [x] Phase 9 — Auth and users
 - [x] Phase 10 — Audit service + RFI drafts and reads
-- [ ] Phase 11 — Submit: layer rule, overlap rule, numbering
+- [x] Phase 11 — Submit: layer rule, overlap rule, numbering
 - [ ] Phase 12 — Workflow transitions, optimistic locking, resubmit
 - [ ] Phase 13 — Partial approval + attachments
 - [ ] Phase 14 — Progress + strip APIs + panel scenario test
@@ -433,6 +433,36 @@ Demo logins (password `demo123`):
   - Attachments (Phase 13) refer to RFIs: deleting a draft must then remove them first.
   - Tests that need a failing transaction: see `failOnAudit` and `failOnCommit` in `rfi.test.js`.
 
+### Phase 11 — Submit: layer rule, overlap rule, numbering
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** submitting a draft, with the layer rule along the chainage, the overlap rule and race-safe RFI numbers.
+- **API endpoints added:** `POST /api/v1/rfis/:id/submit` (CONTRACTOR of the package's company) — returns the dto
+- **Algorithm** (`rfi.service.submit`, one transaction): lock the RFI row and check that it is visible; `assertTransition` (state machine); `checkLayerBelowApproved`; `checkNoOverlap`; take a number if `rfi_no` is null; update status, submitted_at, version, updated_at; audit STATUS_CHANGE `status` and UPDATE `rfi_no`.
+  - Layer rule (`rules/layerRule.js`): ranges of the layer with seq - 1 that are APPROVED or PARTLY_APPROVED and reach into the stretch, then `gaps()`. EMB needs nothing below.
+  - Overlap rule (`rules/overlapRule.js`): live RFIs of the same package and layer on the stretch, without this RFI. `rfis_no_overlap_live` is the safety net for races.
+- **Messages:**
+  - 422 `LAYER_NOT_READY` "GSB not approved on 10+500 to 10+700" (several gaps joined with ", "); `details: { layer, missing: [{ from, to, fromLabel, toLabel }] }`
+  - 409 `OVERLAP` "WMM already requested on 10+200 to 10+400 by PKG1/WMM/0007 (SUBMITTED)" (several joined with ", "); `details: { conflicts: [{ id, displayNo, from, to, fromLabel, toLabel, status }] }`
+  - 409 `OVERLAP` "Another RFI on this stretch was submitted at the same time. Refresh and check." (from the constraint, no details)
+  - 409 `INVALID_TRANSITION`, 403 `FORBIDDEN_ROLE`, 404 `NOT_FOUND`; 409 `CONCURRENT_CHANGE` for a database deadlock
+- **Numbering** (`numbering.js`): one upsert on `rfi_number_seq` inside the transaction. The sequence row stays locked until the end, so concurrent submits wait and a refused one leaves no gap. Revisions keep their number.
+- **Files added / changed:**
+  - `apps/api/src/modules/rfi`: `rules/{layerRule,overlapRule,transitionRule}.js`, `numbering.js`, `rfi.{service,repo,controller,routes}.js`
+  - `apps/api/src`: `modules/layers/layers.repo.js`, `common/errorHandler.js`, `db/seedHelpers.js` (uses `formatRfiNo`)
+  - `apps/api/tests`: `integration/rfi.submit.test.js`, `unit/errorHandler.test.js`
+- **DB changes (migrations):** none
+- **Tests:** 271 integration tests passing (54 new) — `npm run test:e2e`; 499 unit tests passing (API 34, web 45, shared 420) — `npm test`. Both also in a `node:20` container. Race tests: two overlapping drafts, two overlapping revisions, the same draft twice, 10 submits for 10 numbers, and a submit blocked until the other transaction commits. A one-off stress run (120 rounds of 4 overlapping revisions) had exactly one winner each time and no deadlock.
+- **How to verify manually:** with Docker and the seed data, contractor1 creates WMM 10+000 to 11+000 on PKG1 and submits it: 422 "GSB not approved on 10+500 to 10+700".
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - For the next transitions reuse `findVisible(trx, user, id, { forUpdate: true })`, `assertTransition(from, to, role)` (throws the right error) and `auditContext`.
+  - Partial approval and resubmission must also expect the OVERLAP error of the constraint.
+  - The layer rule is checked once, on submit. Approved ranges are never taken back, so it stays true.
+  - `formatRfiNo` is the only place that formats numbers.
+  - Tests that submit need all layers: `Promise.all(LAYERS.map(({ code }) => getLayer(code)))`.
+
 ---
 
 ## Open issues / TODO (running list)
@@ -455,7 +485,7 @@ Demo logins (password `demo123`):
 ## Panel scenario checklist (must stay green)
 
 - [x] GSB approved on 10+000–10+500 and 10+700–11+000 (seeded)
-- [ ] WMM 10+000–11+000 refused with "GSB not approved on 10+500 to 10+700"
+- [x] WMM 10+000–11+000 refused with "GSB not approved on 10+500 to 10+700" (API level)
 - [ ] WMM 10+000–10+500, partly approved 10+000–10+300 → WMM km done = 0.3
 - [ ] Approve one RFI from two browsers at once → one succeeds, other sees clear message
 - [ ] Assigned variant works and is tested
