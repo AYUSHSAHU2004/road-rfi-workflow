@@ -9,3 +9,6 @@
 7. Ages show two units: "2 d 4 h", below a day "4 h 10 min", below an hour "10 min". A time in the future shows "0 min".
 8. "API: down" also covers an API that answers but cannot reach the database (503).
 9. A reply that is not in our error format (for example from a proxy) becomes the error code UNEXPECTED_RESPONSE in the web app.
+10. In Docker Compose the database address, API port and upload folder are fixed; those values in `.env` apply only when running on the host. Everything else has a default that `.env` can override.
+11. The web container starts only when the API is healthy, so a failed migration stops the start instead of showing a broken page.
+12. Docker Compose runs the API with NODE_ENV=production and DEMO_MODE=true by default.

@@ -1,0 +1,62 @@
+name: rfi
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rfi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rfi}
+      POSTGRES_DB: ${POSTGRES_DB:-rfi}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - '${DB_PORT:-5432}:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      # Fixed inside the network: the DATABASE_URL, PORT and UPLOAD_DIR of .env are for running on the host.
+      DATABASE_URL: postgres://${POSTGRES_USER:-rfi}:${POSTGRES_PASSWORD:-rfi}@db:5432/${POSTGRES_DB:-rfi}
+      PORT: 4000
+      UPLOAD_DIR: /app/uploads
+      NODE_ENV: ${NODE_ENV:-production}
+      JWT_SECRET: ${JWT_SECRET:-change-me}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-too}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      STUCK_IDLE_DAYS: ${STUCK_IDLE_DAYS:-30}
+      WAITING_HOURS: ${WAITING_HOURS:-48}
+      DEMO_MODE: ${DEMO_MODE:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      - '${API_PORT:-4000}:4000'
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:4000/api/v1/health']
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 90s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '${WEB_PORT:-3000}:80'
+
+volumes:
+  pgdata:
+  uploads:

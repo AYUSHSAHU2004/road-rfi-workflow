@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 4
+- **Current phase:** 5
 - **Last updated:** 2026-12-01
-- **Next step:** Phase 4 — Docker Compose, one-command start
+- **Next step:** Phase 5 — Shared: chainage + intervals (+ tests)
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -22,7 +22,7 @@
 - [x] Phase 1 — Monorepo and tooling
 - [x] Phase 2 — API skeleton (Express, errors, validation, clock, health)
 - [x] Phase 3 — Web skeleton (Vite, Tailwind, router, query, API client)
-- [ ] Phase 4 — Docker Compose, one-command start
+- [x] Phase 4 — Docker Compose, one-command start
 
 **Core logic**
 - [ ] Phase 5 — Shared: chainage + intervals (+ tests)
@@ -78,7 +78,10 @@
 ## How to run
 
 ```bash
-docker compose up            # app on http://localhost:3000, API on /api/v1
+docker compose up            # app on http://localhost:3000, API on http://localhost:4000/api/v1, no .env needed
+docker compose up --build    # the same, after code changes
+docker compose up -d db      # database only, for running API and web on the host
+docker compose down -v       # stop and delete all data
 npm run dev -w @rfi/api      # API only, needs .env and Postgres
 npm run dev -w @rfi/web      # web only, http://localhost:3000, proxies /api to port 4000
 npm test                     # unit tests
@@ -178,15 +181,41 @@ Demo logins (password `demo123`): contractor1@demo.com, contractor2@demo.com, en
   - Web tests live in `apps/web/tests`, mirroring `src`. Component tests stub `fetch` and render `App` in a `MemoryRouter`.
   - Failing queries retry once, so "API: down" appears about a second after the first failure.
 
+### Phase 4 — Docker Compose, one-command start
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** `docker compose up` starts db, api and web from a fresh clone with no `.env`. No business features.
+- **Services and ports:** db (`postgres:16-alpine`, 5432, volume `pgdata`), api (`node:20-alpine`, user `node`, 4000, volume `uploads`), web (`nginx:alpine` serving the Vite build, 3000 -> 80). Host ports change with `DB_PORT`, `API_PORT`, `WEB_PORT`. Each service waits until the one before it is healthy.
+- **Entrypoint behaviour:** (a) ping the database, up to 30 times, 2 s apart; (b) `npx knex migrate:latest`; (c) with `DEMO_MODE=true` run the seeds only if the users table exists and is empty; (d) `exec node src/server.js`. A failing migration or seed stops the container with exit code 1 and `docker compose up` reports it.
+- **Files added / changed:**
+  - Root: `docker-compose.yml`, `.dockerignore`, `.env.example` (host ports), `README.md` ("Run it")
+  - `apps/api`: `Dockerfile`, `docker-entrypoint.sh`, `src/db/ping.js`, `src/db/usersState.js`
+  - `apps/web`: `Dockerfile`, `nginx.conf`
+- **API endpoints added:** none
+- **DB changes (migrations):** none
+- **Tests:** 74 passing, 0 failing (API 29, web 44, shared 1) — command used: `npm test`. No automated tests for the Docker files; checked by hand, see below.
+- **How to verify manually:** `docker compose down -v && docker compose up --build`, then `http://localhost:3000` shows "API: ok" and `http://localhost:4000/api/v1/health` returns `{ status: "ok", db: "up" }`. Checked in a fresh clone without `.env`. With temporary migrations and seeds: no users table, empty table without seed files, `DEMO_MODE=false`, seeded once, not seeded again after `down` + `up`. Also: `.env` copied from `.env.example`, custom ports, database down while the API starts, failing migration, upload limit (11 MB passes, 13 MB gets 413), SPA fallback, gzip, uploads writable by `node`, SIGTERM stops the API in under 2 s.
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - Compose does not use `DATABASE_URL`, `PORT` or `UPLOAD_DIR` from `.env`: those are for running on the host (`localhost`). Inside the network they are fixed; the database URL is built from `POSTGRES_*`.
+  - A new environment variable must be added to `config.js`, `.env.example` and the `api` service in `docker-compose.yml`.
+  - Phase 8: seed inside one transaction. If a seed fails half-way and users already exist, the entrypoint will not seed again.
+  - `usersState.js` reads `users.id`; keep that column.
+  - nginx uses a variable in `proxy_pass` with Docker's DNS on purpose: with a plain name, a new API container address gave 502 until web was restarted.
+  - The API image copies only `src`, `knexfile.js` and the entrypoint of `apps/api`, and only `src` of `packages/shared`. Anything else needed at run time must be added to the Dockerfile.
+  - After changing code, use `docker compose up --build`.
+
 ---
 
 ## Open issues / TODO (running list)
 
-- Dev machine: a Windows Postgres service already uses port 5432. Make the host port configurable in Docker Compose (Phase 4) or stop that service.
+- Dev machine: a Windows Postgres service also listens on 5432. Docker starts without an error, but `localhost:5432` then reaches the Windows server. The containers are not affected. To reach our database from the host, set `DB_PORT=5434` and port 5434 in `DATABASE_URL` in `.env`.
 - Dev machine: the repo is inside OneDrive, which can lock files in `node_modules`.
 - `npm audit`: 19 moderate findings, all through `glob`/`minimatch` in Jest and nodemon (dev only; `npm audit fix` does not resolve them). Production dependencies: 0.
 - Knex prints its own connection warnings as plain text next to the JSON logs (Phase 24).
-- The Vite proxy target is fixed to `http://localhost:4000`; make it configurable if the dev server runs inside a container (Phase 4).
+- The Docker health check writes one request log line every 10 s; leave `/health` out of the request log (Phase 24).
+- The JWT secrets have public default values in `docker-compose.yml`, so the demo starts without `.env`; a real deployment must set its own (Phase 24).
 - PHASE_PROMPTS.md (named in the original template) is not in the repo.
 - Assumptions proposed in chat, to confirm and copy to ASSUMPTIONS.md in their phases: (a) partial approval shrinks the RFI's range to the approved part, the original stays in the audit log; (b) one revision counter per base number, leftovers R1 and R2, then resubmitting R1 gives R3; (c) the layer-below check uses merged approved ranges, EMB has no layer below; (d) overlap and layer rules are checked on submit, not for drafts.
 
