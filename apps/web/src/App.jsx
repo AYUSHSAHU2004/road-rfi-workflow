@@ -5,13 +5,18 @@ import AppLayout from './components/layout/AppLayout.jsx';
 import Login from './pages/login/Login.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Placeholder from './pages/Placeholder.jsx';
+import RfiDetailPage from './pages/rfis/detail/RfiDetailPage.jsx';
+import RfiEditPage from './pages/rfis/form/RfiEditPage.jsx';
+import RfiNewPage from './pages/rfis/form/RfiNewPage.jsx';
+import RfiListPage from './pages/rfis/list/RfiListPage.jsx';
 import { homePath, ROUTE_ROLES } from './routes.js';
 
 /** Pages by path. Placeholders are replaced as their phases are built. */
 const PAGES = {
-  '/rfis': <Placeholder title="RFIs" />,
-  '/rfis/new': <Placeholder title="New RFI" />,
-  '/rfis/:id': <Placeholder title="RFI details" />,
+  '/rfis': <RfiListPage />,
+  '/rfis/new': <RfiNewPage />,
+  '/rfis/:id': <RfiDetailPage />,
+  '/rfis/:id/edit': <RfiEditPage />,
   '/queue': <Placeholder title="Inspection queue" />,
   '/dashboard': <Placeholder title="Dashboard" />,
   '/strip': <Placeholder title="Strip view" />,

@@ -45,6 +45,7 @@ export function toDto(row) {
     decisionRemarks: row.decision_remarks,
     rejectReason: row.reject_reason,
     parentRfiId: row.parent_rfi_id,
+    actionNeeded: row.action_needed,
     version: row.version,
   };
 }

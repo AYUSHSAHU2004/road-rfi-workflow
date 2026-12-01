@@ -10,6 +10,7 @@ import {
   renderApp,
   sessionOf,
 } from './helpers/renderApp.jsx';
+import { answersFor, makeDraft } from './helpers/rfis.js';
 
 const LOGGED_OUT = { 'POST /auth/refresh': () => apiError(401, 'INVALID_REFRESH') };
 
@@ -68,7 +69,7 @@ describe('start', () => {
 
 describe('login', () => {
   const loginAs = (user) => ({
-    ...sessionOf(user),
+    ...answersFor(makeDraft(), user),
     ...LOGGED_OUT,
     'POST /auth/login': [200, { accessToken: 'token', user }],
   });
@@ -255,9 +256,10 @@ describe('end of the session', () => {
 
 describe('pages and roles', () => {
   const HEADINGS = {
-    '/rfis': 'RFIs',
+    '/rfis': /^(My|All) RFIs$/,
     '/rfis/new': 'New RFI',
-    '/rfis/42': 'RFI details',
+    '/rfis/42': 'Draft #42',
+    '/rfis/42/edit': 'Edit Draft #42',
     '/queue': 'Inspection queue',
     '/dashboard': 'Dashboard',
     '/strip': 'Strip view',
@@ -269,17 +271,19 @@ describe('pages and roles', () => {
     '/admin/audit': 'Audit log',
   };
   const ALLOWED = {
-    CONTRACTOR: ['/rfis', '/rfis/new', '/rfis/42', '/strip'],
+    CONTRACTOR: ['/rfis', '/rfis/new', '/rfis/42', '/rfis/42/edit', '/strip'],
     ENGINEER: ['/rfis', '/rfis/42', '/queue', '/strip', '/stuck'],
     PM: ['/rfis', '/rfis/42', '/dashboard', '/strip', '/stuck', '/plans'],
-    ADMIN: Object.keys(HEADINGS).filter((path) => !['/rfis/new', '/queue'].includes(path)),
+    ADMIN: Object.keys(HEADINGS).filter(
+      (path) => !['/rfis/new', '/rfis/42/edit', '/queue'].includes(path),
+    ),
   };
   const CASES = Object.keys(ALLOWED).flatMap((role) =>
     Object.keys(HEADINGS).map((path) => [role, path]),
   );
 
   test.each(CASES)('%s at %s', async (role, path) => {
-    mockApi(sessionOf(makeUser(role)));
+    mockApi(answersFor(makeDraft(), makeUser(role)));
     renderApp(path);
     if (ALLOWED[role].includes(path)) {
       const heading = { level: 1, name: HEADINGS[path] };
@@ -301,7 +305,7 @@ describe('pages and roles', () => {
     ['/rfis/new', 'New RFI'],
     ['/rfis/42', 'My RFIs'],
   ])('%s marks "%s" as the current page', async (path, label) => {
-    mockApi(sessionOf(makeUser('CONTRACTOR')));
+    mockApi(answersFor(makeDraft()));
     renderApp(path);
     await screen.findByRole('navigation', { name: 'Main' });
     expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent(label);
@@ -346,7 +350,7 @@ describe('package switcher', () => {
 
   test('with one package there is nothing to choose, with none it says so', async () => {
     mockApi(sessionOf(makeUser('CONTRACTOR'), [PACKAGES[0]]));
-    const { unmount } = renderApp('/rfis');
+    const { unmount } = renderApp('/strip');
     expect(await screen.findByText('PKG-1')).toBeInTheDocument();
     expect(screen.queryByLabelText('Package')).not.toBeInTheDocument();
     unmount();

@@ -9,6 +9,7 @@ export const ROUTE_ROLES = {
   '/rfis': EVERYONE,
   '/rfis/new': [CONTRACTOR],
   '/rfis/:id': EVERYONE,
+  '/rfis/:id/edit': [CONTRACTOR],
   '/queue': [ENGINEER],
   '/dashboard': [PM, ADMIN],
   '/strip': EVERYONE,

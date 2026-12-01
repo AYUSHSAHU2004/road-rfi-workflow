@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 18
+- **Current phase:** 19
 - **Last updated:** 2026-12-02
-- **Next step:** Phase 18 — Contractor screens
+- **Next step:** Phase 19 — Engineer screens and decisions
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -44,7 +44,7 @@
 
 **Frontend**
 - [x] Phase 17 — Auth, layout, shared components
-- [ ] Phase 18 — Contractor screens
+- [x] Phase 18 — Contractor screens
 - [ ] Phase 19 — Engineer screens and decisions
 - [ ] Phase 20 — PM dashboard + planned vs actual
 - [ ] Phase 21 — Strip view
@@ -137,7 +137,7 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 | GET | /packages | all | visible packages with bounds and contractor | 16 |
 | GET | /packages/:id | all | one package | 16 |
 | GET | /engineers?packageId= | all | active engineers of a package | 16 |
-| GET | /rfis | all | list: packageId, layerCode, status, from, to, q, page, pageSize, sort | 10 |
+| GET | /rfis | all | list: packageId, layerCode, status, from, to, q, page, pageSize, sort; rows with `actionNeeded`, sort `action_needed:desc` puts them first | 10, 18 |
 | GET | /rfis/:id | all | details, revisionChain, parent, allowedActions | 10, 12 |
 | GET | /rfis/:id/audit | all | history of one RFI, newest first | 10 |
 | POST | /rfis | CONTRACTOR | create a draft | 10 |
@@ -771,12 +771,48 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
   - Tests render the whole app with `renderApp(path)` and answer the API with `mockApi({ 'GET /me': [200, user] })`; `sessionOf(user)` is the minimum.
   - The old "API: ok" page is gone; `/health` still exists.
 
+### Phase 18 — Contractor screens
+
+- **Status:** done
+- **Date:** 2026-12-02
+- **Built:** a contractor can do the whole job in the UI: list, create, edit, submit, see why a submit was refused, attach files, delete drafts, resubmit rejected RFIs, read the history.
+- **Pages and routes:**
+  - `/rfis` — "My RFIs" for contractors, "All RFIs" for everyone else (same page, to be reused)
+  - `/rfis/new` and `/rfis/:id/edit` (new route) — CONTRACTOR
+  - `/rfis/:id` — all roles; this phase has the contractor's actions only
+- **List:** filters, order and page are in the address (`layer`, `status` comma list, `from`, `to`, `q`, `page`, `sort`), next to `pkg`. Filters replace the address; "Clear filters" and the sidebar link are new history entries and reset the inputs. Default order: action needed first, then newest submit.
+- **Form:** "Save & submit" on a new RFI is create -> upload -> submit. If something fails after the create, the user goes on with the edit page of that draft, which shows the error (via the navigation state), so a second draft cannot be created by accident. On the edit page it is PUT -> upload -> submit. Package and layer are fixed for revisions. The warning about unsaved changes covers links of the app and closing the tab.
+- **Refusals:** LAYER_NOT_READY = message and MiniStrip; OVERLAP = message and links; OUT_OF_PACKAGE at From or To; VALIDATION_ERROR and UNKNOWN_LAYER at their field; anything else above the form. Also shown when Submit on the detail page is refused.
+- **Components added:**
+  - ui: Card (titled section), ButtonLink (link that looks like a Button), `buttonClass.js`; Badge tone `danger`; Icon `file`
+  - chainage: MiniStrip (`range`, `missing`, `layer` code)
+  - files: FilePicker (previews, checks of `lib/files.js`: 5 files, 10 MB, JPEG/PNG/PDF)
+  - pages/rfis: `list/*` (RfiFilters, rfiColumns, useRfiFilters), `form/*` (RfiForm, StretchRefusal, UnsavedChanges, formErrors), `detail/*` (RfiActions, DetailsCard, AttachmentsCard, RevisionChain, AuditTimeline, RfiNotFound)
+  - lib: `rfiStatus.js` (STATUS_LABELS, isOpen), `files.js`, `auditText.js` (describeAudit)
+- **API of the web app:** `api/rfis.js` (calls), `api/hooks/useRfis.js` (`useRfiList`, `useRfi`, `useRfiAudit`, `useAttachments`, `useRfiMutation`, `rfiKeys`). `apiFetch` now also sends FormData and returns a Blob with `asBlob`.
+- **Router:** the app now uses a data router (`createBrowserRouter` with one `*` route around the old `<Routes>`), because `useBlocker` needs it.
+- **API endpoints added:** none. `GET /rfis` was extended: field `actionNeeded` (rejected and no revision made from it yet; also in `GET /rfis/:id`) and sort column `action_needed`.
+- **DB changes (migrations):** none
+- **Tests:** 275 web tests (100 more than before), 862 unit tests in all (API 136, web 275, shared 451) — `npm test`; 659 integration tests (1 new) — `npm run test:e2e`. Also in a `node:20` container. 32 deliberate mistakes (isolated copy): 30 caught, the other two led to better tests and are caught now. Walked through in a browser with Docker, also at phone width.
+- **How to verify manually:** with Docker as contractor1: New RFI, WMM 10+000 to 11+000, "Save & submit" -> "GSB not approved on 10+500 to 10+700" and a bar that is red there; change To to 10+500 -> "Submitted as PKG-1/WMM/0001". Open PKG-1/EMB/0015 (first in the list) -> Resubmit -> banner with the reason -> edit -> "Save & submit" -> Revisions shows R0 and R1. Add a photo and a PDF, click their names.
+- **Known UI issues:**
+  - On phones the table scrolls sideways inside its frame.
+  - Seeded RFIs have only a "created" entry in their history, because the seed writes no more.
+  - Files are only checked by name, type and size before the upload; if the API refuses the content of a file on a new RFI, the draft is saved and the files must be chosen again on the edit page.
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - Engineer actions: add entries to `ACTIONS` in `pages/rfis/detail/RfiActions.jsx` (key = action of `allowedActions`); `onError` shows the error, STALE_RFI gets Refresh.
+  - Use `useRfiMutation({ mutationFn, onSuccess, onError })` and give the callbacks to the hook, not to `mutate`: after the refetch the button may be gone, and then callbacks of `mutate` are not called.
+  - The list needs no change for other roles; link to it with filters, for example `/rfis?status=SUBMITTED`.
+  - `AttachmentsCard` with children shows them instead of its own upload.
+  - Tests: `tests/helpers/rfis.js` (`makeRfi`, `makeDraft`, `answersFor`, `writesOf`, `bodyOf`, `makeFile`). Waiting is allowed 5 s per query and 20 s per test, for slow machines.
+
 ---
 
 ## Open issues / TODO (running list)
 
 - Dev machine: a Windows Postgres service also listens on 5432. Docker starts without an error, but `localhost:5432` then reaches the Windows server. The containers are not affected. To reach our database from the host, set `DB_PORT=5434` and port 5434 in `DATABASE_URL` in `.env`.
-- Dev machine: the repo is inside OneDrive, which can lock files in `node_modules`.
+- Dev machine: the repo is inside OneDrive, which can lock files in `node_modules`. It also turns files into placeholders (reparse points), and then `docker compose up --build` fails with "failed to read dockerfile: invalid file request Dockerfile" (seen in Phase 18). Build from a clone outside OneDrive, or move the repo.
 - `npm audit`: 26 moderate findings, all in development packages (through `glob`, `minimatch` and `uuid` in Jest, nodemon and testcontainers). Production dependencies: 0.
 - Knex prints its own connection warnings as plain text next to the JSON logs (Phase 24).
 - The Docker health check writes one request log line every 10 s; leave `/health` out of the request log (Phase 24).
@@ -799,7 +835,7 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 ## Panel scenario checklist (must stay green)
 
 - [x] GSB approved on 10+000–10+500 and 10+700–11+000 (seeded)
-- [x] WMM 10+000–11+000 refused with "GSB not approved on 10+500 to 10+700" (API level)
+- [x] WMM 10+000–11+000 refused with "GSB not approved on 10+500 to 10+700" (API level and UI with red part)
 - [x] WMM 10+000–10+500, partly approved 10+000–10+300 → WMM km done = 0.3 (API level; `npm run test:panel`)
 - [x] Approve one RFI from two browsers at once → one succeeds, other sees clear message (API level)
 - [ ] Assigned variant works and is tested

@@ -19,21 +19,23 @@ export class ApiError extends Error {
 }
 
 /** Builds the request headers; headers given by the caller win. */
-function buildHeaders(headers, hasBody) {
+function buildHeaders(headers, isJson) {
   const token = tokenStore.get();
   return {
     Accept: 'application/json',
-    ...(hasBody && { 'Content-Type': 'application/json' }),
+    ...(isJson && { 'Content-Type': 'application/json' }),
     ...(token && { Authorization: `Bearer ${token}` }),
     ...headers,
   };
 }
 
-/** Sends the request and reads the whole response as text. */
-async function send(url, options) {
+/** Sends the request and reads the whole response: as text, or a successful one as a file. */
+async function send(url, options, asBlob) {
   try {
     const response = await fetch(url, options);
-    return { ok: response.ok, status: response.status, text: await response.text() };
+    const { ok, status } = response;
+    if (ok && asBlob) return { ok, status, blob: await response.blob() };
+    return { ok, status, text: await response.text() };
   } catch {
     throw new ApiError({
       status: 0,
@@ -64,14 +66,17 @@ function toApiError(status, payload) {
 }
 
 /** Sends one request, without any session handling. */
-async function request(path, { method = 'GET', body, headers } = {}) {
-  const hasBody = body !== undefined;
-  const { ok, status, text } = await send(`${API_BASE}${path}`, {
+async function request(path, { method = 'GET', body, headers, asBlob = false } = {}) {
+  // The browser itself describes the parts of a form with files.
+  const isJson = body !== undefined && !(body instanceof FormData);
+  const options = {
     method,
-    headers: buildHeaders(headers, hasBody),
-    body: hasBody ? JSON.stringify(body) : undefined,
+    headers: buildHeaders(headers, isJson),
+    body: isJson ? JSON.stringify(body) : body,
     credentials: 'include',
-  });
+  };
+  const { ok, status, text, blob } = await send(`${API_BASE}${path}`, options, asBlob);
+  if (blob) return blob;
 
   const payload = parseJson(text);
   if (!ok || payload === undefined) throw toApiError(status, payload);
@@ -110,11 +115,14 @@ async function retryWithNewToken(path, options) {
 }
 
 /**
- * Calls the API with JSON in and out. An expired token is renewed once, without the caller
- * noticing.
+ * Calls the API. An expired token is renewed once, without the caller noticing.
  * @param {string} path path below /api/v1, for example "/health"
- * @param {{ method?: string, body?: unknown, headers?: Record<string, string> }} [options]
- * @returns {Promise<any>} the parsed body, or null when the response is empty
+ * @param {object} [options]
+ * @param {string} [options.method]
+ * @param {unknown} [options.body] a FormData is sent as it is, anything else as JSON
+ * @param {Record<string, string>} [options.headers]
+ * @param {boolean} [options.asBlob] for downloads
+ * @returns {Promise<any>} the parsed JSON, null when the response is empty, or a Blob
  * @throws {ApiError}
  */
 export async function apiFetch(path, options) {

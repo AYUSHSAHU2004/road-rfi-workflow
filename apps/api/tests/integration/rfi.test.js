@@ -169,6 +169,7 @@ describe('POST /rfis', () => {
       decisionRemarks: null,
       rejectReason: null,
       parentRfiId: null,
+      actionNeeded: false,
       version: 1,
     });
   });
@@ -553,6 +554,38 @@ describe('GET /rfis', () => {
     const desc = labels(await list(contractor1, { sort: 'ch_from:desc', layerCode: 'GSB' }));
     expect(asc).toEqual(['GSB 0+000 APPROVED', 'GSB 1+000 SUBMITTED']);
     expect(desc).toEqual([...asc].reverse());
+  });
+
+  test('tells which rejected RFIs need action and can list them first', async () => {
+    const resubmitted = await makeRfi({
+      pkg: pkg1,
+      from: '5+000',
+      to: '6+000',
+      status: 'REJECTED',
+      rfi_no: 'PKG-1/GSB/0042',
+      submitted_at: day(20),
+    });
+    await makeRfi({
+      pkg: pkg1,
+      from: '5+000',
+      to: '6+000',
+      status: 'DRAFT',
+      rfi_no: 'PKG-1/GSB/0042',
+      revision: 1,
+      parent_rfi_id: resubmitted.id,
+    });
+
+    const { body } = await list(contractor1, { sort: 'action_needed:desc' });
+
+    const show = (rfi) => `${rfi.layer.code} ${rfi.chFromLabel} ${rfi.status} ${rfi.actionNeeded}`;
+    expect(body.items.map(show)).toEqual([
+      'WMM 0+000 REJECTED true',
+      'GSB 5+000 REJECTED false',
+      'GSB 1+000 SUBMITTED false',
+      'GSB 0+000 APPROVED false',
+      'GSB 5+000 DRAFT false',
+      'WMM 0+000 DRAFT false',
+    ]);
   });
 
   test('uses pages of 20 by default', async () => {

@@ -18,6 +18,7 @@ const PATHS = {
   history: 'M4 12a8 8 0 108-8 8 8 0 00-7 4M5 4v4h4M12 8v4l3 2',
   logout: 'M14 4H6v16h8M10 12h10M17 9l3 3-3 3',
   lock: 'M6 11h12v9H6zM9 11V8a3 3 0 016 0v3',
+  file: 'M7 3h7l4 4v14H7zM14 3v4h4',
   search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4',
   check: 'M5 12l5 5 9-10',
   info: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 11v5M12 8h.01',

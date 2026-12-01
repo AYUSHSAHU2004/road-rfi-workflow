@@ -93,3 +93,27 @@ describe('apiFetch errors', () => {
     });
   });
 });
+
+describe('apiFetch with files', () => {
+  test('sends form data as it is, so that the browser sets its type', async () => {
+    mockResponse(201, '{"items":[]}');
+    const body = new FormData();
+    await apiFetch('/rfis/1/attachments', { method: 'POST', body });
+
+    const [, options] = fetch.mock.calls[0];
+    expect(options.body).toBe(body);
+    expect(options.headers).not.toHaveProperty('Content-Type');
+  });
+
+  test('returns content as a Blob when asked to', async () => {
+    mockResponse(200, 'content');
+    const blob = await apiFetch('/attachments/1/download', { asBlob: true });
+    expect(blob.size).toBe('content'.length);
+  });
+
+  test('an error is still an ApiError', async () => {
+    mockResponse(404, '{"code":"ATTACHMENT_NOT_FOUND","message":"No file","details":{}}');
+    const download = apiFetch('/attachments/1/download', { asBlob: true });
+    await expect(download).rejects.toMatchObject({ status: 404, code: 'ATTACHMENT_NOT_FOUND' });
+  });
+});

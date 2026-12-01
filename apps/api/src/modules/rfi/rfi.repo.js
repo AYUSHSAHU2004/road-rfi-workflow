@@ -5,6 +5,10 @@ import { containing } from '../../common/sql.js';
 const DISPLAY_NO = `COALESCE(rfis.rfi_no, 'DRAFT-' || rfis.id)
   || CASE WHEN rfis.revision > 0 THEN '/R' || rfis.revision ELSE '' END`;
 
+/** SQL that tells whether a contractor must act: rejected, and no revision was made from it. */
+const ACTION_NEEDED = `(rfis.status = '${RFI_STATUS.REJECTED}'
+  AND NOT EXISTS (SELECT 1 FROM rfis AS newer WHERE newer.parent_rfi_id = rfis.id))`;
+
 /** Query for RFIs with everything the mapper needs about packages, layers and people. */
 function rfisWithDetails(trx) {
   return trx('rfis')
@@ -23,6 +27,7 @@ function rfisWithDetails(trx) {
       'engineer.name as assigned_engineer_name',
       'decider.name as decided_by_name',
       trx.raw(`${DISPLAY_NO} AS display_no`),
+      trx.raw(`${ACTION_NEEDED} AS action_needed`),
     );
 }
 
@@ -143,10 +148,8 @@ export function countByStatus(trx, packageId) {
 /** Counts the rejected RFIs of a package that no new revision was made from. */
 export async function countNotResubmitted(trx, packageId) {
   const { count } = await trx('rfis')
-    .where({ package_id: packageId, status: RFI_STATUS.REJECTED })
-    .whereNotExists(
-      trx('rfis as newer').whereRaw('newer.parent_rfi_id = rfis.id').select(trx.raw('1')),
-    )
+    .where({ package_id: packageId })
+    .whereRaw(ACTION_NEEDED)
     .count()
     .first();
   return count;
@@ -180,6 +183,16 @@ export function findLiveOverlaps(trx, { excludeId, ...stretch }) {
     .orderBy('rfis.ch_from');
 }
 
+/** Columns to order by. RFIs that need action come with the newest submission first. */
+function toOrder({ column, order }) {
+  const newestFirst = { column: 'rfis.id', order: 'desc' };
+  if (column === 'action_needed') {
+    const bySubmission = { column: 'rfis.submitted_at', order: 'desc', nulls: 'last' };
+    return [{ column: 'action_needed', order }, bySubmission, newestFirst];
+  }
+  return [{ column: `rfis.${column}`, order, nulls: 'last' }, newestFirst];
+}
+
 /**
  * Lists one page of the RFIs in the visible packages.
  * @returns {Promise<{ rows: object[], total: number }>}
@@ -190,10 +203,7 @@ export async function list(trx, { page, pageSize, sort, ...filters }, visiblePac
 
   const { count } = await query.clone().clearSelect().count('rfis.id').first();
   const rows = await query
-    .orderBy([
-      { column: `rfis.${sort.column}`, order: sort.order, nulls: 'last' },
-      { column: 'rfis.id', order: 'desc' },
-    ])
+    .orderBy(toOrder(sort))
     .limit(pageSize)
     .offset((page - 1) * pageSize);
   return { rows, total: count };

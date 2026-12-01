@@ -88,3 +88,9 @@
 86. The package in the address is its code (?pkg=PKG-1). Without one it is the first package the user can see.
 87. The demo accounts on the login page depend on a build setting (VITE_DEMO_MODE), which follows DEMO_MODE in Docker Compose.
 88. Admins open the same dashboard, strip, stuck, plan and RFI pages as project managers. Only contractors create RFIs, only engineers have the inspection queue.
+89. An RFI needs action when it is rejected and no revision was made from it yet. GET /rfis tells it (actionNeeded) and can sort by it, because the list is paged and the browser cannot put them on top itself.
+90. The RFI list shows the package of the switcher. "Age since submitted" is shown only until the decision.
+91. "Save & submit" of a new RFI always saves the draft first. If the upload or the submit is refused, the draft stays and the user goes on with its edit page.
+92. Files chosen in the form are uploaded when it is saved; on the page of an RFI they are uploaded at once.
+93. The package of a started form does not change with the package switcher.
+94. A parent that was partly approved is shown as "Split from", a rejected one as "New try of".

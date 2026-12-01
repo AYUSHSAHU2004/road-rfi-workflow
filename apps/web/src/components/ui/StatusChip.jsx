@@ -1,5 +1,6 @@
 import { RFI_STATUS } from '@rfi/shared';
 import clsx from 'clsx';
+import { STATUS_LABELS } from '../../lib/rfiStatus.js';
 
 const { DRAFT, SUBMITTED, SCHEDULED, INSPECTED, APPROVED, REJECTED, PARTLY_APPROVED } = RFI_STATUS;
 
@@ -8,14 +9,14 @@ const INSPECTION_STYLE = { chip: 'bg-status-inspection/15', dot: 'bg-status-insp
 const APPROVED_STYLE = { chip: 'bg-status-approved/10', dot: 'bg-status-approved' };
 const REJECTED_STYLE = { chip: 'bg-status-rejected/10', dot: 'bg-status-rejected' };
 
-const STATUSES = {
-  [DRAFT]: { label: 'Draft', ...DRAFT_STYLE },
-  [SUBMITTED]: { label: 'Submitted', ...INSPECTION_STYLE },
-  [SCHEDULED]: { label: 'Scheduled', ...INSPECTION_STYLE },
-  [INSPECTED]: { label: 'Inspected', ...INSPECTION_STYLE },
-  [APPROVED]: { label: 'Approved', ...APPROVED_STYLE },
-  [PARTLY_APPROVED]: { label: 'Partly approved', ...APPROVED_STYLE },
-  [REJECTED]: { label: 'Rejected', ...REJECTED_STYLE },
+const STYLES = {
+  [DRAFT]: DRAFT_STYLE,
+  [SUBMITTED]: INSPECTION_STYLE,
+  [SCHEDULED]: INSPECTION_STYLE,
+  [INSPECTED]: INSPECTION_STYLE,
+  [APPROVED]: APPROVED_STYLE,
+  [PARTLY_APPROVED]: APPROVED_STYLE,
+  [REJECTED]: REJECTED_STYLE,
 };
 
 /**
@@ -23,7 +24,7 @@ const STATUSES = {
  * @param {{ status: string }} props
  */
 export default function StatusChip({ status }) {
-  const { label, chip, dot } = STATUSES[status];
+  const { chip, dot } = STYLES[status];
   return (
     <span
       className={clsx(
@@ -32,7 +33,7 @@ export default function StatusChip({ status }) {
       )}
     >
       <span aria-hidden="true" className={clsx('h-2 w-2 rounded-full', dot)} />
-      {label}
+      {STATUS_LABELS[status]}
     </span>
   );
 }
