@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 12
+- **Current phase:** 13
 - **Last updated:** 2026-12-01
-- **Next step:** Phase 12 — Workflow transitions, optimistic locking, resubmit
+- **Next step:** Phase 13 — Partial approval + attachments
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -36,7 +36,7 @@
 - [x] Phase 9 — Auth and users
 - [x] Phase 10 — Audit service + RFI drafts and reads
 - [x] Phase 11 — Submit: layer rule, overlap rule, numbering
-- [ ] Phase 12 — Workflow transitions, optimistic locking, resubmit
+- [x] Phase 12 — Workflow transitions, optimistic locking, resubmit
 - [ ] Phase 13 — Partial approval + attachments
 - [ ] Phase 14 — Progress + strip APIs + panel scenario test
 - [ ] Phase 15 — Planned vs actual, stuck stretches, plan upload
@@ -463,6 +463,38 @@ Demo logins (password `demo123`):
   - `formatRfiNo` is the only place that formats numbers.
   - Tests that submit need all layers: `Promise.all(LAYERS.map(({ code }) => getLayer(code)))`.
 
+### Phase 12 — Workflow transitions, optimistic locking, resubmit
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** schedule, inspect, approve, reject and resubmit; one `applyTransition` for every status change (also submit); `allowedActions` on the detail endpoint.
+- **API endpoints added** (all return the dto; `version` is the one the user saw):
+  - `POST /api/v1/rfis/:id/schedule` (any ENGINEER of the package, becomes the assigned engineer) — `{ version, scheduledAt (ISO with Z or offset), note? }`
+  - `POST /api/v1/rfis/:id/inspect` (assigned engineer) — `{ version, notes (5 to 2000) }`
+  - `POST /api/v1/rfis/:id/approve` (assigned engineer) — `{ version, remarks? }`
+  - `POST /api/v1/rfis/:id/reject` (assigned engineer) — `{ version, reason (5 to 2000) }`
+  - `POST /api/v1/rfis/:id/resubmit` (CONTRACTOR of the company) — `{ version }`, 201 with the new draft
+  - `GET /api/v1/rfis/:id` now has `allowedActions`; every dto has `scheduleNote` and `decisionRemarks`
+- **applyTransition** (`rfi.service.js`): version check, state machine, extra checks, `UPDATE ... WHERE id AND version`, 0 rows = stale, audit STATUS_CHANGE plus one UPDATE per patched column that changed. The first version check makes the answer the same whether the other action finished long ago or is still running; the WHERE is what decides a real race.
+- **STALE_RFI:** 409 "This RFI was already approved by Ravi Kumar at 01 Dec 2026, 14:02 IST. Refresh to see the latest."; `details: { currentStatus, currentVersion }`. Verbs: scheduled, inspected (by the assigned engineer), approved, rejected, partly approved (by who decided), otherwise "changed by someone else".
+- **Resubmit rules:** the source must be REJECTED (409 `NOT_REJECTED`) and have no revision made from it (409 `ALREADY_RESUBMITTED`, names it). The new row has the same number, package, layer, range and description, the highest revision + 1, status DRAFT and `parent_rfi_id`; audit action RESUBMIT with the whole new row. The source is not changed. Deleting the draft makes the source free again.
+- **allowedActions:** `allowedActions()` of the state machine, but nothing for engineers who are not assigned (SCHEDULED, INSPECTED); contractors also get `edit` and `delete` (DRAFT) and `resubmit` (REJECTED and not resubmitted yet).
+- **Error codes added:** 400 `SCHEDULE_IN_PAST`; 403 `NOT_ASSIGNED`; 409 `STALE_RFI`, `NOT_REJECTED`, `ALREADY_RESUBMITTED`; 422 `REVISION_TARGET_FIXED` (a revision must keep its package and layer)
+- **Files added / changed:**
+  - `apps/api/src/modules/rfi`: `rfi.{service,repo,schemas,mapper,controller,routes,actions}.js`, `rules/{staleRule,assignmentRule}.js`
+  - `packages/shared`: `src/time.js` (IST formatting, moved from the web app), `tests/time.test.js`; `apps/web/src/lib/format.js` re-exports it
+  - `apps/api/tests`: `integration/rfi.workflow.test.js`, `rfi.submit.test.js`, `rfi.test.js`, `helpers/testDb.js` (`waitForBlockedQueries`)
+- **DB changes (migrations):** `012_rfi_notes` — `rfis.schedule_note`, `rfis.decision_remarks`
+- **Tests:** 352 integration tests passing (81 new) — `npm run test:e2e`; 503 unit tests passing (API 34, web 45, shared 424) — `npm test`. Both also in a `node:20` container. Deliberate mistakes in the locking and rules were caught; removing the role check of a route alone is not noticed, because the state machine refuses the role with the same 403.
+- **How to verify manually:** with Docker and the seed data, log in twice as engineer1 and approve one INSPECTED RFI from both: one 200, one 409 STALE_RFI (commands in the phase's chat message).
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - New status changes: use `act(...)` or `applyTransition(...)`; never update `status` in another way. `repo.update` is gone, use `repo.updateVersion`.
+  - Partial approval: patch `ch_to`/`ch_from` in the same `applyTransition`, so the range shrinks and the status changes in one UPDATE. Leftovers need `lockRevisions` before taking revision numbers, as in `nextRevision`.
+  - Leftover rows have the original as parent; "already resubmitted" therefore looks for a row whose parent is the rejected row, not for any newer revision.
+  - Submit has no version in its body (it locks the row). Its audit now also has `submitted_at`.
+  - `allowedActions` already lists `partialApprove` for the assigned engineer; the endpoint comes in Phase 13.
+
 ---
 
 ## Open issues / TODO (running list)
@@ -487,5 +519,5 @@ Demo logins (password `demo123`):
 - [x] GSB approved on 10+000–10+500 and 10+700–11+000 (seeded)
 - [x] WMM 10+000–11+000 refused with "GSB not approved on 10+500 to 10+700" (API level)
 - [ ] WMM 10+000–10+500, partly approved 10+000–10+300 → WMM km done = 0.3
-- [ ] Approve one RFI from two browsers at once → one succeeds, other sees clear message
+- [x] Approve one RFI from two browsers at once → one succeeds, other sees clear message (API level)
 - [ ] Assigned variant works and is tested

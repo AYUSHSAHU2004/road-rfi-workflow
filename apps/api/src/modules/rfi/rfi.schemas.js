@@ -2,7 +2,8 @@ import { RFI_STATUS } from '@rfi/shared';
 import { z } from 'zod';
 import { chainageQuerySchema, chainageSchema } from '../../common/schemas.js';
 
-const MAX_DESCRIPTION_LENGTH = 2000;
+const MAX_TEXT_LENGTH = 2000;
+const MIN_REASON_LENGTH = 5;
 const MAX_PAGE_SIZE = 100;
 const SORT_PATTERN = /^(submitted_at|created_at|updated_at|ch_from|rfi_no|status):(asc|desc)$/;
 
@@ -13,7 +14,7 @@ const draftFields = {
   layerCode: z.string().trim().min(1),
   chFrom: chainageSchema,
   chTo: chainageSchema,
-  description: z.string().trim().min(1).max(MAX_DESCRIPTION_LENGTH),
+  description: z.string().trim().min(1).max(MAX_TEXT_LENGTH),
 };
 
 /** True unless both ends are given in the wrong order. */
@@ -33,6 +34,27 @@ export const updateDraftSchema = z
     message: 'give at least one field to change',
   })
   .refine(...orderedRange);
+
+const version = z.int().positive();
+const requiredText = z.string().trim().min(MIN_REASON_LENGTH).max(MAX_TEXT_LENGTH);
+
+/** Optional text; left out or empty becomes null. */
+const optionalText = z
+  .string()
+  .trim()
+  .max(MAX_TEXT_LENGTH)
+  .default('')
+  .transform((text) => text || null);
+
+export const scheduleSchema = z.object({
+  version,
+  scheduledAt: z.iso.datetime({ offset: true }).transform((text) => new Date(text)),
+  note: optionalText,
+});
+export const inspectSchema = z.object({ version, notes: requiredText });
+export const approveSchema = z.object({ version, remarks: optionalText });
+export const rejectSchema = z.object({ version, reason: requiredText });
+export const resubmitSchema = z.object({ version });
 
 const statusListSchema = z
   .string()

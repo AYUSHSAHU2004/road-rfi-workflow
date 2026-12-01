@@ -43,3 +43,11 @@
 41. Submitting does not check the package bounds again; the draft was already checked.
 42. Layer and overlap rules apply on submit only. Drafts may overlap anything.
 43. The layer below counts where its approved and partly approved ranges, merged, cover the stretch; EMB needs nothing below.
+44. Any engineer on the package can schedule an RFI and becomes the assigned engineer.
+45. Only the assigned engineer inspects and decides.
+46. The 48 hours for waiting RFIs are measured from submitted_at to inspected_at.
+47. An old version is reported (STALE_RFI) before a wrong status, so of two actions at once the loser always gets the same clear answer.
+48. "Already resubmitted" means a revision was made from this rejected RFI. Other revisions of the same number (leftovers of a partial approval) do not block it; all share one revision counter.
+49. A resubmitted revision keeps its package and layer; its range and description can be edited before submitting.
+50. The schedule note and the approval remarks are stored with the RFI (migration 012).
+51. A visit may be scheduled up to 5 minutes in the past, for clock differences.

@@ -21,6 +21,31 @@ export async function submit(req, res) {
   res.json(await rfiService.submit(req.user, req.params.id, req.id));
 }
 
+/** POST /rfis/:id/schedule */
+export async function schedule(req, res) {
+  res.json(await rfiService.schedule(req.user, req.params.id, req.body, req.id));
+}
+
+/** POST /rfis/:id/inspect */
+export async function inspect(req, res) {
+  res.json(await rfiService.inspect(req.user, req.params.id, req.body, req.id));
+}
+
+/** POST /rfis/:id/approve */
+export async function approve(req, res) {
+  res.json(await rfiService.approve(req.user, req.params.id, req.body, req.id));
+}
+
+/** POST /rfis/:id/reject */
+export async function reject(req, res) {
+  res.json(await rfiService.reject(req.user, req.params.id, req.body, req.id));
+}
+
+/** POST /rfis/:id/resubmit */
+export async function resubmit(req, res) {
+  res.status(201).json(await rfiService.resubmit(req.user, req.params.id, req.body, req.id));
+}
+
 /** GET /rfis */
 export async function list(req, res) {
   res.json(await rfiService.list(req.user, req.query));

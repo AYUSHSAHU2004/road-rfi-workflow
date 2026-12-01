@@ -11,7 +11,7 @@ import {
   makeRfi,
   makeUser,
 } from '../helpers/factories.js';
-import { closeDb, resetDb } from '../helpers/testDb.js';
+import { closeDb, resetDb, waitForBlockedQueries } from '../helpers/testDb.js';
 
 const RACE_MESSAGE =
   'Another RFI on this stretch was submitted at the same time. Refresh and check.';
@@ -83,6 +83,7 @@ describe('submit', () => {
     expect(rows.map((row) => [row.action, row.field, row.old_value, row.new_value])).toEqual([
       ['STATUS_CHANGE', 'status', 'DRAFT', 'SUBMITTED'],
       ['UPDATE', 'rfi_no', null, 'PKG1/EMB/0001'],
+      ['UPDATE', 'submitted_at', null, expect.any(String)],
     ]);
     expect(rows.every((row) => row.actor_id === contractor.id)).toBe(true);
     expect(rows.every((row) => row.request_id === 'req-9')).toBe(true);
@@ -336,7 +337,7 @@ describe('numbering', () => {
 
     expect(res.body).toMatchObject({ rfiNo: 'PKG1/EMB/0005', displayNo: 'PKG1/EMB/0005/R1' });
     expect(await db('rfi_number_seq').select()).toEqual([]);
-    expect((await auditRows(rfi.id)).map((row) => row.field)).toEqual(['status']);
+    expect((await auditRows(rfi.id)).map((row) => row.field)).toEqual(['status', 'submitted_at']);
   });
 
   test('10 submits at the same time get 10 different numbers', async () => {
@@ -391,7 +392,7 @@ describe('races', () => {
 
     expect(statuses(results)).toEqual([200, 409]);
     expect(await readRfi(rfi.id)).toMatchObject({ rfi_no: 'PKG1/EMB/0001', version: 2 });
-    expect(await auditRows(rfi.id)).toHaveLength(2);
+    expect(await auditRows(rfi.id)).toHaveLength(3);
   });
 
   test('the database constraint answers with a clear message', async () => {
@@ -401,24 +402,11 @@ describe('races', () => {
     const trx = await db.transaction();
     await trx('rfis').where({ id: other.id }).update({ status: 'SUBMITTED' });
     const pending = submit(rfi).then((res) => res);
-    await waitForBlockedQuery();
+    await waitForBlockedQueries(1);
     await trx.commit();
 
     const res = await pending;
     expect(errorOf(res)).toEqual([409, 'OVERLAP']);
     expect(res.body.message).toBe(RACE_MESSAGE);
   });
-
-  /** Waits until a query of the app is blocked by another transaction. */
-  async function waitForBlockedQuery() {
-    for (;;) {
-      const { rows } = await db.raw(
-        "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
-      );
-      if (rows.length > 0) return;
-      await new Promise((resolve) => {
-        setTimeout(resolve, 20);
-      });
-    }
-  }
 });

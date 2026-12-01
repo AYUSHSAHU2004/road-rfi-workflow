@@ -11,9 +11,12 @@
  *   beforeAll(resetDb);   // or beforeEach(resetDb) when tests must not see each other's rows
  *   afterAll(closeDb);
  */
+import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { db } from '../../src/db/knex.js';
 import { databaseUrl, TEMPLATE_DB, workerDb } from './dbNames.js';
+
+const POLL_MS = 20;
 
 /** Runs statements on the server outside the worker's database. */
 async function runOnServer(statements) {
@@ -39,4 +42,16 @@ export async function resetDb() {
     `CREATE DATABASE ${workerDb()} TEMPLATE ${TEMPLATE_DB}`,
   ]);
   db.initialize();
+}
+
+/** Waits until a number of queries of the app are blocked by a transaction of the test. */
+export async function waitForBlockedQueries(count) {
+  for (;;) {
+    const { rows } = await db.raw(
+      `SELECT pid FROM pg_stat_activity
+       WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+    );
+    if (rows.length >= count) return;
+    await delay(POLL_MS);
+  }
 }

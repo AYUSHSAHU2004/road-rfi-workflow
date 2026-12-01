@@ -52,9 +52,15 @@ export async function insert(trx, values) {
   return row;
 }
 
-/** Updates an RFI and returns the plain row. */
-export async function update(trx, id, values) {
-  const [row] = await trx('rfis').where({ id }).update(values).returning('*');
+/**
+ * Updates an RFI only if it still has the expected version, and adds 1 to the version.
+ * @returns {Promise<object | undefined>} the plain row, or undefined if it was changed meanwhile
+ */
+export async function updateVersion(trx, { id, version }, values) {
+  const [row] = await trx('rfis')
+    .where({ id, version })
+    .update({ ...values, version: version + 1 })
+    .returning('*');
   return row;
 }
 
@@ -83,6 +89,11 @@ export function findByIds(trx, ids) {
 /** Finds all revisions of one RFI number, oldest first. */
 export function findRevisionChain(trx, rfiNo) {
   return rfisWithDetails(trx).where('rfis.rfi_no', rfiNo).orderBy('rfis.revision');
+}
+
+/** Locks all revisions of one RFI number until the transaction ends. */
+export function lockRevisions(trx, rfiNo) {
+  return trx('rfis').where({ rfi_no: rfiNo }).orderBy('id').forUpdate().select('id');
 }
 
 /**
