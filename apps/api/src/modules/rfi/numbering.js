@@ -1,7 +1,7 @@
 const NUMBER_DIGITS = 4;
 
 /**
- * Builds an RFI number, for example "PKG1/GSB/0042".
+ * Builds an RFI number, for example "PKG-1/GSB/0042".
  * @param {string} packageCode
  * @param {string} layerCode
  * @param {number} no

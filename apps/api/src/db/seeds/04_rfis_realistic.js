@@ -67,17 +67,17 @@ const PKG2_APPROVED = [
 
 /** RFIs still in the workflow. "waiting" marks those older than 48 hours without a next step. */
 const inProgress = () => [
-  { pkg: 'PKG1', layer: 'EMB', from: '12+000', to: '12+500', ...submitted(60) }, // waiting
-  { pkg: 'PKG1', layer: 'EMB', from: '12+500', to: '13+000', ...inspected(5) },
-  { pkg: 'PKG1', layer: 'EMB', from: '13+000', to: '13+500', status: 'DRAFT' },
-  { pkg: 'PKG1', layer: 'GSB', from: '4+500', to: '5+000', ...scheduled(120, 96) }, // waiting
-  { pkg: 'PKG1', layer: 'GSB', from: '6+000', to: '6+500', ...submitted(72) }, // waiting
-  { pkg: 'PKG1', layer: 'GSB', from: '6+500', to: '7+000', ...inspected(8) },
-  { pkg: 'PKG1', layer: 'GSB', from: '7+000', to: '7+500', ...submitted(10) },
-  { pkg: 'PKG1', layer: 'DBM', from: '1+500', to: '2+000', ...scheduled(30, -20) },
-  { pkg: 'PKG1', layer: 'BC', from: '0+500', to: '1+000', status: 'DRAFT' },
-  { pkg: 'PKG2', layer: 'EMB', from: '3+000', to: '4+000', ...submitted(12) },
-  { pkg: 'PKG2', layer: 'SG', from: '1+500', to: '2+000', ...inspected(6) },
+  { pkg: 'PKG-1', layer: 'EMB', from: '12+000', to: '12+500', ...submitted(60) }, // waiting
+  { pkg: 'PKG-1', layer: 'EMB', from: '12+500', to: '13+000', ...inspected(5) },
+  { pkg: 'PKG-1', layer: 'EMB', from: '13+000', to: '13+500', status: 'DRAFT' },
+  { pkg: 'PKG-1', layer: 'GSB', from: '4+500', to: '5+000', ...scheduled(120, 96) }, // waiting
+  { pkg: 'PKG-1', layer: 'GSB', from: '6+000', to: '6+500', ...submitted(72) }, // waiting
+  { pkg: 'PKG-1', layer: 'GSB', from: '6+500', to: '7+000', ...inspected(8) },
+  { pkg: 'PKG-1', layer: 'GSB', from: '7+000', to: '7+500', ...submitted(10) },
+  { pkg: 'PKG-1', layer: 'DBM', from: '1+500', to: '2+000', ...scheduled(30, -20) },
+  { pkg: 'PKG-1', layer: 'BC', from: '0+500', to: '1+000', status: 'DRAFT' },
+  { pkg: 'PKG-2', layer: 'EMB', from: '3+000', to: '4+000', ...submitted(12) },
+  { pkg: 'PKG-2', layer: 'SG', from: '1+500', to: '2+000', ...inspected(6) },
 ];
 
 const submitted = (hours) => ({
@@ -118,7 +118,7 @@ async function insertApproved(insert, pkg, engineers, rows) {
 /** Three rejected RFIs: one left open, one resubmitted and approved, one resubmitted and waiting. */
 async function insertRejected(insert) {
   await insert({
-    pkg: 'PKG1',
+    pkg: 'PKG-1',
     layer: 'EMB',
     from: '14+000',
     to: '14+500',
@@ -126,7 +126,7 @@ async function insertRejected(insert) {
     reject_reason: 'Field density below 95% at 14+200; recompact and test again.',
   });
 
-  const gsb = { pkg: 'PKG1', layer: 'GSB', from: '4+000', to: '4+500' };
+  const gsb = { pkg: 'PKG-1', layer: 'GSB', from: '4+000', to: '4+500' };
   const rejectedGsb = await insert({
     ...gsb,
     ...decided('REJECTED', 20, 'engineer1'),
@@ -134,7 +134,7 @@ async function insertRejected(insert) {
   });
   await insert({ ...gsb, ...decided('APPROVED', 12, 'engineer1'), ...revisionOf(rejectedGsb) });
 
-  const wmm = { pkg: 'PKG1', layer: 'WMM', from: '3+000', to: '3+500' };
+  const wmm = { pkg: 'PKG-1', layer: 'WMM', from: '3+000', to: '3+500' };
   const rejectedWmm = await insert({
     ...wmm,
     ...decided('REJECTED', 5, 'engineer2'),
@@ -145,7 +145,7 @@ async function insertRejected(insert) {
 
 /** GSB 3+500 to 4+000, partly approved: the rest became a rejected revision. */
 async function insertPartlyApproved(insert) {
-  const spec = { pkg: 'PKG1', layer: 'GSB', ...decided('PARTLY_APPROVED', 11, 'engineer2') };
+  const spec = { pkg: 'PKG-1', layer: 'GSB', ...decided('PARTLY_APPROVED', 11, 'engineer2') };
   const approvedPart = await insert({ ...spec, from: '3+500', to: '3+800' });
   await insert({
     ...spec,
@@ -164,8 +164,8 @@ export const seed = seedOnce('rfi_number_seq', async (trx) => {
   const refs = await loadRefs(trx);
   const insert = (spec) => insertRfi(trx, refs, spec);
 
-  await insertApproved(insert, 'PKG1', ['engineer1', 'engineer2'], PKG1_APPROVED);
-  await insertApproved(insert, 'PKG2', ['engineer1'], PKG2_APPROVED);
+  await insertApproved(insert, 'PKG-1', ['engineer1', 'engineer2'], PKG1_APPROVED);
+  await insertApproved(insert, 'PKG-2', ['engineer1'], PKG2_APPROVED);
   for (const spec of inProgress()) await insert(spec);
   await insertRejected(insert);
   await insertPartlyApproved(insert);

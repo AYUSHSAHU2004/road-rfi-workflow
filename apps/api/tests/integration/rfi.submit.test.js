@@ -43,7 +43,7 @@ const statuses = (results) => results.map(({ status }) => status).sort();
 beforeEach(async () => {
   await resetDb();
   await Promise.all(LAYERS.map(({ code }) => getLayer(code)));
-  pkg = await makePackage({ code: 'PKG1' });
+  pkg = await makePackage({ code: 'PKG-1' });
   contractor = await makeUser({ company_id: pkg.contractor_company_id });
   engineer = await makeUser({ role: 'ENGINEER' });
   await assignUserToPackage(engineer, pkg);
@@ -65,8 +65,8 @@ describe('submit', () => {
     expect(res.body).toMatchObject({
       id: rfi.id,
       status: 'SUBMITTED',
-      rfiNo: 'PKG1/WMM/0001',
-      displayNo: 'PKG1/WMM/0001',
+      rfiNo: 'PKG-1/WMM/0001',
+      displayNo: 'PKG-1/WMM/0001',
       revision: 0,
       version: 2,
       submittedAt: now.toISOString(),
@@ -82,7 +82,7 @@ describe('submit', () => {
     const rows = await auditRows(rfi.id);
     expect(rows.map((row) => [row.action, row.field, row.old_value, row.new_value])).toEqual([
       ['STATUS_CHANGE', 'status', 'DRAFT', 'SUBMITTED'],
-      ['UPDATE', 'rfi_no', null, 'PKG1/EMB/0001'],
+      ['UPDATE', 'rfi_no', null, 'PKG-1/EMB/0001'],
       ['UPDATE', 'submitted_at', null, expect.any(String)],
     ]);
     expect(rows.every((row) => row.actor_id === contractor.id)).toBe(true);
@@ -233,7 +233,7 @@ describe('overlap rule', () => {
 
   test('names the RFI in the way', async () => {
     const other = await make('WMM', '10+200', '10+400', 'SUBMITTED', {
-      rfi_no: 'PKG1/WMM/0007',
+      rfi_no: 'PKG-1/WMM/0007',
     });
 
     const res = await submit(await draft('WMM', '10+000', '11+000'));
@@ -241,12 +241,12 @@ describe('overlap rule', () => {
     expect(res.status).toBe(409);
     expect(res.body).toEqual({
       code: 'OVERLAP',
-      message: 'WMM already requested on 10+200 to 10+400 by PKG1/WMM/0007 (SUBMITTED)',
+      message: 'WMM already requested on 10+200 to 10+400 by PKG-1/WMM/0007 (SUBMITTED)',
       details: {
         conflicts: [
           {
             id: other.id,
-            displayNo: 'PKG1/WMM/0007',
+            displayNo: 'PKG-1/WMM/0007',
             from: 10200,
             to: 10400,
             fromLabel: '10+200',
@@ -259,14 +259,14 @@ describe('overlap rule', () => {
   });
 
   test('names several RFIs in order, with their revisions', async () => {
-    await make('WMM', '10+600', '10+700', 'APPROVED', { rfi_no: 'PKG1/WMM/0008', revision: 1 });
-    await make('WMM', '10+200', '10+400', 'INSPECTED', { rfi_no: 'PKG1/WMM/0007' });
+    await make('WMM', '10+600', '10+700', 'APPROVED', { rfi_no: 'PKG-1/WMM/0008', revision: 1 });
+    await make('WMM', '10+200', '10+400', 'INSPECTED', { rfi_no: 'PKG-1/WMM/0007' });
 
     const res = await submit(await draft('WMM', '10+000', '11+000'));
 
     expect(res.body.message).toBe(
-      'WMM already requested on 10+200 to 10+400 by PKG1/WMM/0007 (INSPECTED), ' +
-        '10+600 to 10+700 by PKG1/WMM/0008/R1 (APPROVED)',
+      'WMM already requested on 10+200 to 10+400 by PKG-1/WMM/0007 (INSPECTED), ' +
+        '10+600 to 10+700 by PKG-1/WMM/0008/R1 (APPROVED)',
     );
   });
 
@@ -312,13 +312,18 @@ describe('numbering', () => {
       const res = await submit(await draft(layer, from, `${numbers.length + 1}+000`));
       numbers.push(res.body.rfiNo);
     }
-    expect(numbers).toEqual(['PKG1/EMB/0001', 'PKG1/EMB/0002', 'PKG1/EMB/0003', 'PKG1/SG/0001']);
+    expect(numbers).toEqual([
+      'PKG-1/EMB/0001',
+      'PKG-1/EMB/0002',
+      'PKG-1/EMB/0003',
+      'PKG-1/SG/0001',
+    ]);
   });
 
   test('continues after an existing sequence', async () => {
     const { id: layerId } = await getLayer('EMB');
     await db('rfi_number_seq').insert({ package_id: pkg.id, layer_id: layerId, next_no: 42 });
-    expect((await submit(await draft('EMB', '1+000', '2+000'))).body.rfiNo).toBe('PKG1/EMB/0042');
+    expect((await submit(await draft('EMB', '1+000', '2+000'))).body.rfiNo).toBe('PKG-1/EMB/0042');
     expect(await db('rfi_number_seq').first()).toMatchObject({ next_no: 43 });
   });
 
@@ -326,16 +331,16 @@ describe('numbering', () => {
     await submit(await draft('EMB', '1+000', '2+000'));
     expect((await submit(await draft('EMB', '1+500', '2+500'))).status).toBe(409);
     const res = await submit(await draft('EMB', '2+000', '3+000'));
-    expect(res.body.rfiNo).toBe('PKG1/EMB/0002');
+    expect(res.body.rfiNo).toBe('PKG-1/EMB/0002');
   });
 
   test('a revision keeps its number and uses none', async () => {
-    const fields = { rfi_no: 'PKG1/EMB/0005', revision: 1 };
+    const fields = { rfi_no: 'PKG-1/EMB/0005', revision: 1 };
     const rfi = await draft('EMB', '1+000', '2+000', fields);
 
     const res = await submit(rfi);
 
-    expect(res.body).toMatchObject({ rfiNo: 'PKG1/EMB/0005', displayNo: 'PKG1/EMB/0005/R1' });
+    expect(res.body).toMatchObject({ rfiNo: 'PKG-1/EMB/0005', displayNo: 'PKG-1/EMB/0005/R1' });
     expect(await db('rfi_number_seq').select()).toEqual([]);
     expect((await auditRows(rfi.id)).map((row) => row.field)).toEqual(['status', 'submitted_at']);
   });
@@ -349,7 +354,7 @@ describe('numbering', () => {
 
     expect(statuses(results)).toEqual(Array(10).fill(200));
     expect(results.map(({ body }) => body.rfiNo).sort()).toEqual(
-      Array.from({ length: 10 }, (_, i) => `PKG1/EMB/${String(i + 1).padStart(4, '0')}`),
+      Array.from({ length: 10 }, (_, i) => `PKG-1/EMB/${String(i + 1).padStart(4, '0')}`),
     );
   });
 });
@@ -380,7 +385,7 @@ describe('races', () => {
 
   test('also for revisions, which do not wait for a number', async () => {
     for (let km = 0; km < ROUNDS; km += 1) {
-      const fieldsOf = (i) => ({ rfi_no: `PKG1/EMB/${km}${i}`, revision: 1 });
+      const fieldsOf = (i) => ({ rfi_no: `PKG-1/EMB/${km}${i}`, revision: 1 });
       const [winner, loser] = await race(km, fieldsOf);
       expect([winner.status, ...errorOf(loser)]).toEqual([200, 409, 'OVERLAP']);
     }
@@ -391,7 +396,7 @@ describe('races', () => {
     const results = await Promise.all([submit(rfi), submit(rfi)]);
 
     expect(statuses(results)).toEqual([200, 409]);
-    expect(await readRfi(rfi.id)).toMatchObject({ rfi_no: 'PKG1/EMB/0001', version: 2 });
+    expect(await readRfi(rfi.id)).toMatchObject({ rfi_no: 'PKG-1/EMB/0001', version: 2 });
     expect(await auditRows(rfi.id)).toHaveLength(3);
   });
 

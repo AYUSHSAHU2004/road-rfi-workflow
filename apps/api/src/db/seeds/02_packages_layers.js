@@ -3,13 +3,13 @@ import { seedOnce } from '../seedHelpers.js';
 
 const PACKAGES = [
   {
-    code: 'PKG1',
+    code: 'PKG-1',
     name: 'NH-33 Ranchi–Jamshedpur Section A',
     contractor: 'Shree Infra Pvt Ltd',
     members: ['contractor1', 'engineer1', 'engineer2', 'pm'],
   },
   {
-    code: 'PKG2',
+    code: 'PKG-2',
     name: 'NH-33 Section B',
     contractor: 'Bharat Roadways Ltd',
     members: ['contractor2', 'engineer1', 'pm'],

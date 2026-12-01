@@ -8,13 +8,13 @@ const APPROVED = [
   { layer: 'GSB', from: '10+700', to: '11+000', days: 5 },
 ];
 
-/** RFIs of the panel scenario on PKG1. Numbers are added by the next seed, in date order. */
+/** RFIs of the panel scenario on PKG-1. Numbers are added by the next seed, in date order. */
 export const seed = seedOnce('rfis', async (trx) => {
   const refs = await loadRefs(trx);
   for (const { days, ...spec } of APPROVED) {
     await insertRfi(trx, refs, {
       ...spec,
-      pkg: 'PKG1',
+      pkg: 'PKG-1',
       status: 'APPROVED',
       engineer: 'engineer1',
       times: decidedTimes(days),

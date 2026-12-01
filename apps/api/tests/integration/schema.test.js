@@ -129,7 +129,7 @@ describe('rfis: columns', () => {
 
   test('refuses the same number and revision twice, but allows a new revision', async () => {
     const pkg = await makePackage();
-    const first = await makeRfi({ pkg, status: 'REJECTED', rfi_no: 'PKG1/GSB/0001' });
+    const first = await makeRfi({ pkg, status: 'REJECTED', rfi_no: 'PKG-1/GSB/0001' });
     const again = { pkg, status: 'REJECTED', rfi_no: first.rfi_no };
 
     await expect(makeRfi(again)).rejects.toThrow(pgError(PG.UNIQUE));

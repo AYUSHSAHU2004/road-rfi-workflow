@@ -59,3 +59,6 @@
 57. A file must fit its declared type in three ways: MIME type, extension and first bytes.
 58. nginx accepts uploads up to 55 MB (5 files of 10 MB), so the API can answer a too large file with its own clear error.
 59. A resubmitted revision starts without attachments; those of the rejected RFI stay with it.
+60. Package codes follow the assignment format PKG-1, PKG-2; RFI numbers are <package>/<layer>/<4-digit number>[/R<revision>].
+61. The PDF says two open or approved RFIs of the same layer may not overlap. DRAFT is treated as not open: drafts may overlap freely; the overlap rule runs on submit, and REJECTED rows never block.
+62. Audit entries written before the package codes were renamed keep the old numbers, because the audit log cannot be changed.

@@ -66,6 +66,7 @@
 - **Time:** stored UTC (timestamptz), shown IST. All "now" from the injectable clock.
 - **Repo:** npm workspaces — `apps/api`, `apps/web`, `packages/shared`.
 - **Backend pattern:** routes → controller (HTTP only) → service (rules + transaction) → repo (SQL).
+- **Package codes and RFI numbers:** packages are `PKG-1` and `PKG-2`; an RFI number is `<package>/<layer>/<4-digit number>[/R<revision>]`, for example `PKG-1/GSB/0042` and `PKG-1/GSB/0042/R1`.
 - **Chainage:** integer metres (`12+300` → `12300`), ranges half-open `[from, to)`.
 - **No overlap:** Postgres `EXCLUDE USING gist` on (package, layer, range) for live statuses.
 - **Concurrency:** `version` column, `UPDATE … WHERE id = ? AND version = ?` → 0 rows = 409 STALE_RFI.
@@ -106,11 +107,11 @@ Demo logins (password `demo123`):
 
 | Login | Name | Packages |
 | --- | --- | --- |
-| contractor1@demo.com | Suresh Patel (Shree Infra) | PKG1 |
-| contractor2@demo.com | Amit Verma (Bharat Roadways) | PKG2 |
-| engineer1@demo.com | Ravi Kumar | PKG1, PKG2 |
-| engineer2@demo.com | Anita Singh | PKG1 |
-| pm@demo.com | Priya Menon | PKG1, PKG2 |
+| contractor1@demo.com | Suresh Patel (Shree Infra) | PKG-1 |
+| contractor2@demo.com | Amit Verma (Bharat Roadways) | PKG-2 |
+| engineer1@demo.com | Ravi Kumar | PKG-1, PKG-2 |
+| engineer2@demo.com | Anita Singh | PKG-1 |
+| pm@demo.com | Priya Menon | PKG-1, PKG-2 |
 | admin@demo.com | Admin User | none |
 
 ---
@@ -324,27 +325,27 @@ Demo logins (password `demo123`):
   - The roles, statuses and company types are written out in the migrations on purpose: migrations must not change when the shared constants do. The tests compare both.
   - Postgres codes: overlap 23P01, unique 23505, check 23514, foreign key 23503. Only the first two are mapped to HTTP errors so far.
   - testcontainers stays on 11: version 12 needs Node 22.
-  - Factory RFI numbers start above 9000 and packages are PKG1, PKG2, ...; pass `code` when a test needs a fixed one.
+  - Factory RFI numbers start above 9000 and packages are PKG-1, PKG-2, ...; pass `code` when a test needs a fixed one.
 
 ### Phase 8 — Seed data
 
 - **Status:** done
 - **Date:** 2026-12-01
-- **Built:** demo data that loads on the first `docker compose up`: 68 RFIs (59 on PKG1, 9 on PKG2), plans and audit rows. All dates are relative to the moment of seeding.
+- **Built:** demo data that loads on the first `docker compose up`: 68 RFIs (59 on PKG-1, 9 on PKG-2), plans and audit rows. All dates are relative to the moment of seeding.
 - **Seed files** (`apps/api/src/db/seeds`), each in a transaction and only when the table it fills is empty:
   - `01_companies_users` — 3 companies, 6 users
-  - `02_packages_layers` — PKG1, PKG2, 6 layers, 7 package memberships
-  - `03_rfis_panel` — the panel set-up (4 RFIs on PKG1)
-  - `04_rfis_realistic` — 64 RFIs on PKG1 and PKG2, then the numbers of all RFIs and `rfi_number_seq`
+  - `02_packages_layers` — PKG-1, PKG-2, 6 layers, 7 package memberships
+  - `03_rfis_panel` — the panel set-up (4 RFIs on PKG-1)
+  - `04_rfis_realistic` — 64 RFIs on PKG-1 and PKG-2, then the numbers of all RFIs and `rfi_number_seq`
   - `05_monthly_plans` — 120 rows: 2 packages x 6 layers x 10 months (last 6, current, next 3)
   - `06_audit_seed` — one CREATE row (entity `rfi`) per RFI, by the person who raised it
-- **Demo logins:** password `demo123` — contractor1@demo.com (Suresh Patel, PKG1), contractor2@demo.com (Amit Verma, PKG2), engineer1@demo.com (Ravi Kumar, PKG1 + PKG2), engineer2@demo.com (Anita Singh, PKG1), pm@demo.com (Priya Menon, PKG1 + PKG2), admin@demo.com (Admin User)
-- **Panel set-up (PKG1):** EMB and SG approved 8+000 to 12+000; GSB approved 10+000 to 10+500 and 10+700 to 11+000, 5 days ago by engineer1; no WMM in 10+000 to 11+000.
-- **Examples on PKG1:**
+- **Demo logins:** password `demo123` — contractor1@demo.com (Suresh Patel, PKG-1), contractor2@demo.com (Amit Verma, PKG-2), engineer1@demo.com (Ravi Kumar, PKG-1 + PKG-2), engineer2@demo.com (Anita Singh, PKG-1), pm@demo.com (Priya Menon, PKG-1 + PKG-2), admin@demo.com (Admin User)
+- **Panel set-up (PKG-1):** EMB and SG approved 8+000 to 12+000; GSB approved 10+000 to 10+500 and 10+700 to 11+000, 5 days ago by engineer1; no WMM in 10+000 to 11+000.
+- **Examples on PKG-1:**
   - Idle over 30 days: SG 5+000 to 6+000 (40 days, no GSB); GSB 2+000 to 2+500 (35 days, no WMM)
   - Waiting over 48 h: EMB 12+000 to 12+500 and GSB 6+000 to 6+500 (SUBMITTED), GSB 4+500 to 5+000 (SCHEDULED, visit overdue)
   - Rejected: EMB 14+000 to 14+500 (open); GSB 4+000 to 4+500 (R1 approved); WMM 3+000 to 3+500 (R1 submitted)
-  - Partly approved: GSB 3+500 to 3+800 (PKG1/GSB/0009), leftover 3+800 to 4+000 is its rejected R1
+  - Partly approved: GSB 3+500 to 3+800 (PKG-1/GSB/0009), leftover 3+800 to 4+000 is its rejected R1
   - Km done: EMB 12.0, SG 12.0, GSB 5.1, WMM 2.5, DBM 1.5, BC 0.5
 - **Files added / changed:**
   - `apps/api/src/db`: `seeds/01` to `06`, `seedHelpers.js`, `seed.js`; removed `seeds/.gitkeep`
@@ -358,7 +359,7 @@ Demo logins (password `demo123`):
 - **Notes for next chat:**
   - The entrypoint runs `node src/db/seed.js` instead of `npx knex seed:run`: it puts all seed files in one transaction, so a failing seed leaves no users behind and the next start tries again. `npx knex seed:run` also works.
   - Idle examples and "approved less than 30 days ago" hold when seeding. A database that stays up for days gets more idle and waiting stretches: reset it with `docker compose down -v`.
-  - `rfi_no` holds the base number (`PKG1/GSB/0007`); the revision is its own column and "/R1" is added for display.
+  - `rfi_no` holds the base number (`PKG-1/GSB/0007`); the revision is its own column and "/R1" is added for display.
   - Seeded rows follow assumptions (a) and (b) in the open issues. If those change, `insertPartlyApproved` in `04_rfis_realistic.js` changes too.
   - `scheduled_at` is the date and time of the site visit; `assigned_engineer_id` is set from SCHEDULED on. `version` is 1 plus one per status change.
   - Seed dates use the clock, so a test that freezes it gets stable data.
@@ -422,7 +423,7 @@ Demo logins (password `demo123`):
   - `apps/api/tests/integration`: `rfi.test.js`, `audit.test.js`
 - **DB changes (migrations):** none
 - **Tests:** 217 integration tests passing (95 new for RFIs and audit) — `npm run test:e2e`; 498 unit tests passing — `npm test`. Both also in a `node:20` container. Deliberate mistakes: all caught; one survived at first (audit row outside the transaction) and led to the tests that fail the commit.
-- **How to verify manually:** with Docker and the seed data, `GET /api/v1/rfis` as contractor1 gives 59 RFIs, all PKG1; as contractor2 9, all PKG2.
+- **How to verify manually:** with Docker and the seed data, `GET /api/v1/rfis` as contractor1 gives 59 RFIs, all PKG-1; as contractor2 9, all PKG-2.
 - **Known issues / TODO carried forward:** see "Open issues / TODO".
 - **Notes for next chat:**
   - The repo returns rows joined with package, layer and people (`findById` etc.); `toDto(row)` and `toShortDto(row)` in `rfi.mapper.js` need nothing else. `insert`, `update` and `deleteById` return plain rows: read the row again before mapping.
@@ -444,7 +445,7 @@ Demo logins (password `demo123`):
   - Overlap rule (`rules/overlapRule.js`): live RFIs of the same package and layer on the stretch, without this RFI. `rfis_no_overlap_live` is the safety net for races.
 - **Messages:**
   - 422 `LAYER_NOT_READY` "GSB not approved on 10+500 to 10+700" (several gaps joined with ", "); `details: { layer, missing: [{ from, to, fromLabel, toLabel }] }`
-  - 409 `OVERLAP` "WMM already requested on 10+200 to 10+400 by PKG1/WMM/0007 (SUBMITTED)" (several joined with ", "); `details: { conflicts: [{ id, displayNo, from, to, fromLabel, toLabel, status }] }`
+  - 409 `OVERLAP` "WMM already requested on 10+200 to 10+400 by PKG-1/WMM/0007 (SUBMITTED)" (several joined with ", "); `details: { conflicts: [{ id, displayNo, from, to, fromLabel, toLabel, status }] }`
   - 409 `OVERLAP` "Another RFI on this stretch was submitted at the same time. Refresh and check." (from the constraint, no details)
   - 409 `INVALID_TRANSITION`, 403 `FORBIDDEN_ROLE`, 404 `NOT_FOUND`; 409 `CONCURRENT_CHANGE` for a database deadlock
 - **Numbering** (`numbering.js`): one upsert on `rfi_number_seq` inside the transaction. The sequence row stays locked until the end, so concurrent submits wait and a refused one leaves no gap. Revisions keep their number.
@@ -454,7 +455,7 @@ Demo logins (password `demo123`):
   - `apps/api/tests`: `integration/rfi.submit.test.js`, `unit/errorHandler.test.js`
 - **DB changes (migrations):** none
 - **Tests:** 271 integration tests passing (54 new) — `npm run test:e2e`; 499 unit tests passing (API 34, web 45, shared 420) — `npm test`. Both also in a `node:20` container. Race tests: two overlapping drafts, two overlapping revisions, the same draft twice, 10 submits for 10 numbers, and a submit blocked until the other transaction commits. A one-off stress run (120 rounds of 4 overlapping revisions) had exactly one winner each time and no deadlock.
-- **How to verify manually:** with Docker and the seed data, contractor1 creates WMM 10+000 to 11+000 on PKG1 and submits it: 422 "GSB not approved on 10+500 to 10+700".
+- **How to verify manually:** with Docker and the seed data, contractor1 creates WMM 10+000 to 11+000 on PKG-1 and submits it: 422 "GSB not approved on 10+500 to 10+700".
 - **Known issues / TODO carried forward:** see "Open issues / TODO".
 - **Notes for next chat:**
   - For the next transitions reuse `findVisible(trx, user, id, { forUpdate: true })`, `assertTransition(from, to, role)` (throws the right error) and `auditContext`.
@@ -528,6 +529,24 @@ Demo logins (password `demo123`):
   - Attachments do not change the RFI's version.
   - Lock order when several revisions matter: `lockRevisions` first, then single rows.
   - Deliberate-mistake runs: use a copy outside the repo with a time limit. One run that hung left a broken line in the working tree for a while (restored and verified).
+
+### Fix — package code format
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** package codes and RFI numbers follow the assignment (`PKG-1`, `PKG-1/GSB/0042/R1`). Before, they had no hyphen. The older entries of this file now show the new codes too.
+- **Files added / changed:**
+  - `apps/api/src/db`: `migrations/013_package_codes.js`, `seeds/02` to `05`
+  - `apps/api/src/modules/rfi`: comments in `numbering.js` and `rfi.repo.js`. No other code needed a change: numbers are built from the package code, nothing parses or splits them, and URLs use ids
+  - `apps/api/tests`: `helpers/factories.js`, the codes in all integration tests, `integration/packageCodes.test.js` (migration), a numbering test in `rfi.workflow.test.js`, a format check in `seed.test.js`
+- **DB changes (migrations):** `013_package_codes` — renames the two package codes and the prefix of their RFI numbers, only as a whole prefix before "/"; does nothing on an empty database; `down()` reverses it. The audit log is append-only and keeps the old numbers in old entries.
+- **API endpoints added:** none
+- **Tests:** 437 integration tests passing (3 new) — `npm run test:e2e`; 503 unit tests passing — `npm test`. Both also in a `node:20` container. Also upgraded a seeded database of the previous commit in Docker: codes and numbers renamed, all else unchanged.
+- **How to verify manually:** `docker compose up --build -d`, then `docker compose exec db psql -U rfi -c "select code from packages"`.
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - Package codes contain a hyphen. Do not split on "-" and use `[A-Z0-9-]+` in patterns: strip image names such as `PKG-1-strip-<date>.png` (Phase 21) and the CSV plan upload (Phase 15).
+  - In a seed or object literal the code needs quotes as a key: `'PKG-1': ...`.
 
 ---
 

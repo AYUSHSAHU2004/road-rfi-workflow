@@ -45,7 +45,7 @@ const makeInspected = (fields) =>
     pkg,
     raisedBy: contractor,
     status: 'INSPECTED',
-    rfi_no: 'PKG1/GSB/0042',
+    rfi_no: 'PKG-1/GSB/0042',
     version: 4,
     assigned_engineer_id: ravi.id,
     submitted_at: SUBMITTED_AT,
@@ -66,7 +66,7 @@ beforeEach(async () => {
   await resetDb();
   clock.setNow(NOW);
   await Promise.all(LAYERS.map(({ code }) => getLayer(code)));
-  pkg = await makePackage({ code: 'PKG1' });
+  pkg = await makePackage({ code: 'PKG-1' });
   contractor = await makeUser({ name: 'Suresh', company_id: pkg.contractor_company_id });
   ravi = await makeUser({ name: 'Ravi Kumar', role: 'ENGINEER' });
   anita = await makeUser({ name: 'Anita Singh', role: 'ENGINEER' });
@@ -78,22 +78,22 @@ afterAll(closeDb);
 
 describe('split', () => {
   test.each([
-    ['at the start', ['10+000', '10+300'], ['PKG1/GSB/0042/R1 10+300-10+500 REJECTED']],
-    ['at the end', ['10+200', '10+500'], ['PKG1/GSB/0042/R1 10+000-10+200 REJECTED']],
+    ['at the start', ['10+000', '10+300'], ['PKG-1/GSB/0042/R1 10+300-10+500 REJECTED']],
+    ['at the end', ['10+200', '10+500'], ['PKG-1/GSB/0042/R1 10+000-10+200 REJECTED']],
     [
       'in the middle',
       ['10+100', '10+400'],
-      ['PKG1/GSB/0042/R1 10+000-10+100 REJECTED', 'PKG1/GSB/0042/R2 10+400-10+500 REJECTED'],
+      ['PKG-1/GSB/0042/R1 10+000-10+100 REJECTED', 'PKG-1/GSB/0042/R2 10+400-10+500 REJECTED'],
     ],
-    ['one metre at the start', ['10+000', '10+001'], ['PKG1/GSB/0042/R1 10+001-10+500 REJECTED']],
-    ['all but one metre', ['10+001', '10+500'], ['PKG1/GSB/0042/R1 10+000-10+001 REJECTED']],
+    ['one metre at the start', ['10+000', '10+001'], ['PKG-1/GSB/0042/R1 10+001-10+500 REJECTED']],
+    ['all but one metre', ['10+001', '10+500'], ['PKG-1/GSB/0042/R1 10+000-10+001 REJECTED']],
   ])('%s', async (_name, [from, to], remainders) => {
     const rfi = await makeInspected();
     const res = await partial(rfi, from, to);
 
     expect(res.status).toBe(200);
     expect(Object.keys(res.body)).toEqual(['approved', 'remainders']);
-    expect(summary(res.body.approved)).toBe(`PKG1/GSB/0042 ${from}-${to} PARTLY_APPROVED`);
+    expect(summary(res.body.approved)).toBe(`PKG-1/GSB/0042 ${from}-${to} PARTLY_APPROVED`);
     expect(res.body.remainders.map(summary)).toEqual(remainders);
   });
 
@@ -117,10 +117,10 @@ describe('split', () => {
     const { body } = await partial(rfi, '10+000', '10+300');
 
     expect(body.remainders[0]).toMatchObject({
-      rfiNo: 'PKG1/GSB/0042',
+      rfiNo: 'PKG-1/GSB/0042',
       revision: 1,
       parentRfiId: rfi.id,
-      package: { code: 'PKG1' },
+      package: { code: 'PKG-1' },
       layer: { code: 'GSB' },
       description: 'Both sides',
       rejectReason: REASON,
@@ -140,10 +140,10 @@ describe('split', () => {
     const first = await makeInspected({ status: 'REJECTED' });
     const second = await makeInspected({ revision: 1, parent_rfi_id: first.id });
     const { body } = await partial(second, '10+100', '10+400');
-    expect(body.approved.displayNo).toBe('PKG1/GSB/0042/R1');
+    expect(body.approved.displayNo).toBe('PKG-1/GSB/0042/R1');
     expect(body.remainders.map((dto) => dto.displayNo)).toEqual([
-      'PKG1/GSB/0042/R2',
-      'PKG1/GSB/0042/R3',
+      'PKG-1/GSB/0042/R2',
+      'PKG-1/GSB/0042/R3',
     ]);
   });
 
@@ -297,12 +297,12 @@ describe('afterwards', () => {
     const results = [await resubmit(first), await resubmit(second), await resubmit(first)];
 
     expect(results.slice(0, 2).map((res) => [res.status, summary(res.body)])).toEqual([
-      [201, 'PKG1/GSB/0042/R3 10+000-10+100 DRAFT'],
-      [201, 'PKG1/GSB/0042/R4 10+400-10+500 DRAFT'],
+      [201, 'PKG-1/GSB/0042/R3 10+000-10+100 DRAFT'],
+      [201, 'PKG-1/GSB/0042/R4 10+400-10+500 DRAFT'],
     ]);
     expect(results[0].body.parentRfiId).toBe(first.id);
     expect(errorOf(results[2])).toEqual([409, 'ALREADY_RESUBMITTED']);
-    expect(results[2].body.message).toBe('Already resubmitted as PKG1/GSB/0042/R3');
+    expect(results[2].body.message).toBe('Already resubmitted as PKG-1/GSB/0042/R3');
   });
 
   test('a resubmitted remainder can be approved, and then the whole stretch is approved', async () => {
@@ -320,7 +320,7 @@ describe('afterwards', () => {
       notes: 'Fixed well',
     });
     const approved = await post(draft.id, 'approve', anita, { version: inspected.version });
-    expect(summary(approved.body)).toBe('PKG1/GSB/0042/R2 10+300-10+500 APPROVED');
+    expect(summary(approved.body)).toBe('PKG-1/GSB/0042/R2 10+300-10+500 APPROVED');
   });
 
   test('the original cannot be resubmitted', async () => {
@@ -332,7 +332,7 @@ describe('afterwards', () => {
 describe('races', () => {
   test('partial approval and approval at once: exactly one wins', async () => {
     for (let i = 0; i < 5; i += 1) {
-      const fields = { from: `${i}+000`, to: `${i}+500`, rfi_no: `PKG1/GSB/${i}` };
+      const fields = { from: `${i}+000`, to: `${i}+500`, rfi_no: `PKG-1/GSB/${i}` };
       const rfi = await makeInspected(fields);
       const results = await Promise.all([
         partial(rfi, `${i}+000`, `${i}+300`),
@@ -362,7 +362,7 @@ describe('races', () => {
 
   test('two revisions of one number split at once get different revisions', async () => {
     for (let i = 0; i < 5; i += 1) {
-      const no = { rfi_no: `PKG1/GSB/${i}` };
+      const no = { rfi_no: `PKG-1/GSB/${i}` };
       const first = await makeInspected({ ...no, revision: 1, from: `${i}+000`, to: `${i}+400` });
       const second = await makeInspected({ ...no, revision: 2, from: `${i}+500`, to: `${i}+900` });
 

@@ -52,7 +52,7 @@ function make(status, fields) {
 }
 
 const makeRejected = (fields) =>
-  make('REJECTED', { rfi_no: 'PKG1/GSB/0042', layer: 'GSB', ...fields });
+  make('REJECTED', { rfi_no: 'PKG-1/GSB/0042', layer: 'GSB', ...fields });
 
 const resubmit = (rfi, user = contractor, fields) =>
   post(rfi.id, 'resubmit', user, { version: rfi.version, ...fields });
@@ -71,7 +71,7 @@ beforeEach(async () => {
   await resetDb();
   clock.setNow(NOW);
   await Promise.all(LAYERS.map(({ code }) => getLayer(code)));
-  pkg = await makePackage({ code: 'PKG1' });
+  pkg = await makePackage({ code: 'PKG-1' });
   contractor = await makeUser({ name: 'Suresh', company_id: pkg.contractor_company_id });
   ravi = await makeUser({ name: 'Ravi Kumar', role: 'ENGINEER' });
   anita = await makeUser({ name: 'Anita Singh', role: 'ENGINEER' });
@@ -373,6 +373,25 @@ describe('two actions at once', () => {
   });
 });
 
+test('numbers follow the assignment: PKG-1/WMM/0001, then PKG-1/WMM/0001/R1', async () => {
+  await make('APPROVED', { layer: 'GSB', from: '10+000', to: '11+000' });
+  const draft = await make('DRAFT', { layer: 'WMM', from: '10+000', to: '11+000' });
+
+  const { body: submitted } = await post(draft.id, 'submit', contractor);
+  const { body: scheduled } = await act(submitted, 'schedule', ravi);
+  const { body: inspected } = await act(scheduled, 'inspect', ravi);
+  const { body: rejected } = await act(inspected, 'reject', ravi);
+  const { body: revision } = await resubmit(rejected);
+  const { body: resubmitted } = await post(revision.id, 'submit', contractor);
+
+  expect([submitted, rejected].map((rfi) => [rfi.rfiNo, rfi.displayNo])).toEqual(
+    Array(2).fill(['PKG-1/WMM/0001', 'PKG-1/WMM/0001']),
+  );
+  expect([revision, resubmitted].map((rfi) => [rfi.rfiNo, rfi.displayNo])).toEqual(
+    Array(2).fill(['PKG-1/WMM/0001', 'PKG-1/WMM/0001/R1']),
+  );
+});
+
 describe('resubmit', () => {
   test('creates the next revision as a draft and leaves the source as it is', async () => {
     const source = await makeRejected({ description: 'Both sides', version: 5 });
@@ -381,9 +400,9 @@ describe('resubmit', () => {
 
     expect(status).toBe(201);
     expect(body).toMatchObject({
-      rfiNo: 'PKG1/GSB/0042',
+      rfiNo: 'PKG-1/GSB/0042',
       revision: 1,
-      displayNo: 'PKG1/GSB/0042/R1',
+      displayNo: 'PKG-1/GSB/0042/R1',
       status: 'DRAFT',
       parentRfiId: source.id,
       version: 1,
@@ -421,7 +440,7 @@ describe('resubmit', () => {
     await resubmit(source);
     const res = await resubmit(source);
     expect(errorOf(res)).toEqual([409, 'ALREADY_RESUBMITTED']);
-    expect(res.body.message).toBe('Already resubmitted as PKG1/GSB/0042/R1');
+    expect(res.body.message).toBe('Already resubmitted as PKG-1/GSB/0042/R1');
   });
 
   test('a rejected R1 is resubmitted as R2, while the first stays used', async () => {
@@ -432,7 +451,7 @@ describe('resubmit', () => {
     const second = await resubmit(first);
 
     expect(second.body).toMatchObject({
-      displayNo: 'PKG1/GSB/0042/R2',
+      displayNo: 'PKG-1/GSB/0042/R2',
       parentRfiId: first.id,
     });
     expect(errorOf(await resubmit(source))).toEqual([409, 'ALREADY_RESUBMITTED']);
@@ -465,7 +484,7 @@ describe('resubmit', () => {
     const source = await makeRejected();
     const { body: draft } = await resubmit(source);
     await request(app).delete(`/api/v1/rfis/${draft.id}`).set('Authorization', bearer(contractor));
-    expect((await resubmit(source)).body.displayNo).toBe('PKG1/GSB/0042/R1');
+    expect((await resubmit(source)).body.displayNo).toBe('PKG-1/GSB/0042/R1');
   });
 
   test.each(['DRAFT', 'SUBMITTED', 'SCHEDULED', 'INSPECTED', 'APPROVED', 'PARTLY_APPROVED'])(
@@ -508,7 +527,7 @@ describe('resubmit', () => {
       .send({ chTo: '10+400' });
     expect(edited.status).toBe(200);
     expect((await post(draft.id, 'submit', contractor)).body).toMatchObject({
-      displayNo: 'PKG1/GSB/0042/R1',
+      displayNo: 'PKG-1/GSB/0042/R1',
       status: 'SUBMITTED',
     });
   });
@@ -524,7 +543,7 @@ describe('resubmit', () => {
         .set('Authorization', bearer(contractor))
         .send(body);
       expect(errorOf(res)).toEqual([422, 'REVISION_TARGET_FIXED']);
-      expect(res.body.message).toBe('PKG1/GSB/0042/R1 must keep its package and layer');
+      expect(res.body.message).toBe('PKG-1/GSB/0042/R1 must keep its package and layer');
     }
   });
 });

@@ -53,9 +53,9 @@ describe('seedDatabase', () => {
 describe('seeded data', () => {
   let rfis;
 
-  /** Ranges of the PKG1 RFIs of a layer that pass the filter. */
+  /** Ranges of the PKG-1 RFIs of a layer that pass the filter. */
   const ranges = (layer, filter) =>
-    rfis.filter((rfi) => rfi.pkg === 'PKG1' && rfi.layer === layer && filter(rfi)).map(toRange);
+    rfis.filter((rfi) => rfi.pkg === 'PKG-1' && rfi.layer === layer && filter(rfi)).map(toRange);
 
   const approvedRanges = (layer) => ranges(layer, (rfi) => isApprovedLike(rfi.status));
   const anyRanges = (layer) => ranges(layer, () => true);
@@ -189,6 +189,10 @@ describe('seeded data', () => {
       expect(numbers).toEqual(numbers.map((_, i) => `${prefix}/${String(i + 1).padStart(4, '0')}`));
     }
     expect(rfis.filter((rfi) => (rfi.status === 'DRAFT') !== (rfi.rfi_no === null))).toEqual([]);
+    const numbers = rfis.map((rfi) => rfi.rfi_no).filter(Boolean);
+    expect(numbers.filter((no) => !/^PKG-[12]\/(EMB|SG|GSB|WMM|DBM|BC)\/\d{4}$/.test(no))).toEqual(
+      [],
+    );
   });
 
   test('continues the numbers after the seeded ones', async () => {
@@ -216,11 +220,11 @@ describe('seeded data', () => {
     expect(misfits).toEqual([]);
   });
 
-  test('puts PKG1 on track for EMB, behind for GSB and ahead for BC', async () => {
+  test('puts PKG-1 on track for EMB, behind for GSB and ahead for BC', async () => {
     const { rows } = await db.raw(`
       SELECT l.code, sum(m.planned_km) AS km FROM monthly_plans m
       JOIN layers l ON l.id = m.layer_id JOIN packages p ON p.id = m.package_id
-      WHERE p.code = 'PKG1' AND m.month <= now() GROUP BY l.code`);
+      WHERE p.code = 'PKG-1' AND m.month <= now() GROUP BY l.code`);
     const planned = Object.fromEntries(rows.map((row) => [row.code, row.km]));
     const ratio = (layer) => totalLength(approvedRanges(layer)) / 1000 / planned[layer];
 

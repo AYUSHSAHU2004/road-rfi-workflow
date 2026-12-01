@@ -6,10 +6,10 @@ const FIRST_MONTH_OFFSET = -6;
 
 /**
  * Planned km per month: the last 6 months, the current month, the next 3 months.
- * Against the seeded approvals PKG1 is on track for EMB, behind for GSB and ahead for BC.
+ * Against the seeded approvals PKG-1 is on track for EMB, behind for GSB and ahead for BC.
  */
 const PLANS = {
-  PKG1: {
+  'PKG-1': {
     EMB: [2.5, 2.5, 2, 2, 2, 0.6, 0.4, 1.5, 1.5, 1.5],
     SG: [1.5, 2, 2, 2, 2, 1.5, 0.5, 1.5, 1.5, 1.5],
     GSB: [1, 1, 1.5, 1.5, 1.5, 1, 0.5, 2, 2, 2],
@@ -17,7 +17,7 @@ const PLANS = {
     DBM: [0, 0, 0.3, 0.3, 0.3, 0.4, 0.1, 1, 1, 1],
     BC: [0, 0, 0, 0, 0.1, 0.15, 0.05, 0.5, 0.5, 1],
   },
-  PKG2: {
+  'PKG-2': {
     EMB: [0, 0, 0.5, 1, 0.5, 0.8, 0.5, 2, 2, 2],
     SG: [0, 0, 0, 0.5, 0.5, 0.5, 0.5, 1, 1.5, 1.5],
     GSB: [0, 0, 0, 0, 0.2, 0.3, 0.5, 1, 1, 1.5],

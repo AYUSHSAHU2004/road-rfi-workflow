@@ -68,8 +68,8 @@ const errorFields = ({ body }) => body.details.fields.map(({ field }) => field);
 beforeEach(async () => {
   await resetDb();
   await Promise.all(['GSB', 'WMM'].map(getLayer));
-  pkg1 = await makePackage({ code: 'PKG1' });
-  pkg2 = await makePackage({ code: 'PKG2' });
+  pkg1 = await makePackage({ code: 'PKG-1' });
+  pkg2 = await makePackage({ code: 'PKG-2' });
   contractor1 = await makeUser({ name: 'Suresh', company_id: pkg1.contractor_company_id });
   contractor2 = await makeUser({ company_id: pkg2.contractor_company_id });
   engineer = await makeUser({ name: 'Ravi', role: 'ENGINEER' });
@@ -152,7 +152,7 @@ describe('POST /rfis', () => {
       chFromLabel: '10+000',
       chToLabel: '10+500',
       lengthM: 500,
-      package: { id: pkg1.id, code: 'PKG1' },
+      package: { id: pkg1.id, code: 'PKG-1' },
       layer: { code: 'GSB', name: 'Granular Sub-Base', seq: 3 },
       description: 'GSB layer, both sides',
       raisedBy: { id: contractor1.id, name: 'Suresh' },
@@ -257,7 +257,7 @@ describe('POST /rfis', () => {
   test('refuses a range outside the package', async () => {
     const res = await create(contractor1, { chFrom: '10+000', chTo: '21+000' });
     expect(errorOf(res)).toEqual([422, 'OUT_OF_PACKAGE']);
-    expect(res.body.message).toBe('10+000 to 21+000 is outside PKG1 (0+000 to 20+000)');
+    expect(res.body.message).toBe('10+000 to 21+000 is outside PKG-1 (0+000 to 20+000)');
   });
 
   test('allows the whole package', async () => {
@@ -413,22 +413,22 @@ describe('DELETE /rfis/:id', () => {
 
 describe('GET /rfis/:id', () => {
   test('includes all revisions and the parent', async () => {
-    const no = { pkg: pkg1, rfi_no: 'PKG1/GSB/0042' };
+    const no = { pkg: pkg1, rfi_no: 'PKG-1/GSB/0042' };
     const first = await makeRfi({ ...no, status: 'REJECTED', reject_reason: 'Too thin' });
     const second = await makeRfi({ ...no, revision: 1, parent_rfi_id: first.id });
 
     const { body } = await call('get', `/${second.id}`, engineer);
 
-    expect(body).toMatchObject({ displayNo: 'PKG1/GSB/0042/R1', parentRfiId: first.id });
+    expect(body).toMatchObject({ displayNo: 'PKG-1/GSB/0042/R1', parentRfiId: first.id });
     expect(body.revisionChain.map((rfi) => [rfi.displayNo, rfi.status])).toEqual([
-      ['PKG1/GSB/0042', 'REJECTED'],
-      ['PKG1/GSB/0042/R1', 'SUBMITTED'],
+      ['PKG-1/GSB/0042', 'REJECTED'],
+      ['PKG-1/GSB/0042/R1', 'SUBMITTED'],
     ]);
     expect(body.parent).toEqual({
       id: first.id,
-      rfiNo: 'PKG1/GSB/0042',
+      rfiNo: 'PKG-1/GSB/0042',
       revision: 0,
-      displayNo: 'PKG1/GSB/0042',
+      displayNo: 'PKG-1/GSB/0042',
       status: 'REJECTED',
       chFrom: 10000,
       chTo: 10500,
@@ -521,7 +521,7 @@ describe('GET /rfis', () => {
   });
 
   test('searches the number people see', async () => {
-    await makeRfi({ pkg: pkg1, rfi_no: 'PKG1/GSB/0042', revision: 1, status: 'REJECTED' });
+    await makeRfi({ pkg: pkg1, rfi_no: 'PKG-1/GSB/0042', revision: 1, status: 'REJECTED' });
     const draft = await makeRfi({ pkg: pkg1, status: 'DRAFT' });
     const total = async (q) => (await list(contractor1, { q })).body.total;
 

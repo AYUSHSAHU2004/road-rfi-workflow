@@ -1,6 +1,6 @@
 import { APPROVED_STATUSES, LIVE_STATUSES } from '@rfi/shared';
 
-/** SQL of the number people see: PKG1/GSB/0042, PKG1/GSB/0042/R1 or DRAFT-7. */
+/** SQL of the number people see: PKG-1/GSB/0042, PKG-1/GSB/0042/R1 or DRAFT-7. */
 const DISPLAY_NO = `COALESCE(rfis.rfi_no, 'DRAFT-' || rfis.id)
   || CASE WHEN rfis.revision > 0 THEN '/R' || rfis.revision ELSE '' END`;
 

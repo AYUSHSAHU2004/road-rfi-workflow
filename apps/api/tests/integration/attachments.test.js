@@ -70,7 +70,7 @@ beforeEach(async () => {
   await resetDb();
   await rm(UPLOAD_DIR, { recursive: true, force: true });
   clock.setNow(NOW);
-  pkg = await makePackage({ code: 'PKG1' });
+  pkg = await makePackage({ code: 'PKG-1' });
   contractor = await makeUser({ name: 'Suresh', company_id: pkg.contractor_company_id });
   contractor2 = await makeUser();
   ravi = await makeUser({ name: 'Ravi Kumar', role: 'ENGINEER' });

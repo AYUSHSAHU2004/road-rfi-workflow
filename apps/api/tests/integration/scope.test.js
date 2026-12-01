@@ -28,8 +28,8 @@ afterAll(closeDb);
 
 describe('visiblePackageIds', () => {
   test.each([
-    ['contractor of PKG1', () => contractor(shree), () => [pkg1.id]],
-    ['contractor of PKG2', () => contractor(bharat), () => [pkg2.id]],
+    ['contractor of PKG-1', () => contractor(shree), () => [pkg1.id]],
+    ['contractor of PKG-2', () => contractor(bharat), () => [pkg2.id]],
     ['contractor without a package', () => contractor({ id: 999999 }), () => []],
     ['engineer on both', () => client('ENGINEER', pkg1, pkg2), () => [pkg1.id, pkg2.id]],
     ['engineer on one', () => client('ENGINEER', pkg1), () => [pkg1.id]],

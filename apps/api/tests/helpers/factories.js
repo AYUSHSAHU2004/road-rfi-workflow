@@ -52,7 +52,7 @@ export async function makePackage({
 } = {}) {
   const number = nextNumber();
   return insert('packages', {
-    code: `PKG${number}`,
+    code: `PKG-${number}`,
     name: `Package ${number}`,
     start_ch: toMetres(start),
     end_ch: toMetres(end),
