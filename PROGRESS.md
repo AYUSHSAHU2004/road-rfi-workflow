@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 10
+- **Current phase:** 11
 - **Last updated:** 2026-12-01
-- **Next step:** Phase 10 — Audit service + RFI drafts and reads
+- **Next step:** Phase 11 — Submit: layer rule, overlap rule, numbering
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -34,7 +34,7 @@
 
 **Backend**
 - [x] Phase 9 — Auth and users
-- [ ] Phase 10 — Audit service + RFI drafts and reads
+- [x] Phase 10 — Audit service + RFI drafts and reads
 - [ ] Phase 11 — Submit: layer rule, overlap rule, numbering
 - [ ] Phase 12 — Workflow transitions, optimistic locking, resubmit
 - [ ] Phase 13 — Partial approval + attachments
@@ -397,6 +397,41 @@ Demo logins (password `demo123`):
   - `insertAudit` (`modules/audit/audit.repo.js`) has no old and new values yet; Phase 10 builds the audit service on it.
   - Token times use the injectable clock; the login limiter uses the real time.
   - Express trusts one proxy (nginx), so `req.ip` is the address nginx saw.
+
+### Phase 10 — Audit service + RFI drafts and reads
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** the audit service, contractor drafts (create, edit, delete), and scoped list, detail and audit endpoints.
+- **API endpoints added** (all need a login; anything outside the user's packages is 404):
+  - `POST /api/v1/rfis` (CONTRACTOR) — `{ packageId, layerCode, chFrom, chTo, description }`, 201 dto
+  - `PUT /api/v1/rfis/:id` (CONTRACTOR) — the same fields, at least one, drafts only
+  - `DELETE /api/v1/rfis/:id` (CONTRACTOR) — drafts only, 204
+  - `GET /api/v1/rfis` (all) — `packageId, layerCode, status` (comma list)`, from, to, q, page, pageSize` (20, max 100)`, sort` (`submitted_at:desc`; also created_at, updated_at, ch_from, rfi_no, status) -> `{ items, page, pageSize, total }`
+  - `GET /api/v1/rfis/:id` (all) — dto plus `revisionChain` and `parent` (short dtos)
+  - `GET /api/v1/rfis/:id/audit` (all) — `{ items: [{ id, action, field, oldValue, newValue, actor: { id, name }, requestId, at }] }`, newest first
+- **DTO:** id, rfiNo, revision, displayNo, status, chFrom, chTo, chFromLabel, chToLabel, lengthM, package { id, code }, layer { code, name, seq }, description, raisedBy, assignedEngineer, decidedBy ({ id, name } or null), createdAt, updatedAt, submittedAt, scheduledAt, inspectedAt, decidedAt, inspectionNotes, rejectReason, parentRfiId, version. The short dto has the fields from id to lengthM.
+- **Error codes:** 400 `VALIDATION_ERROR`, `UNKNOWN_LAYER`, `INVALID_TEXT` (NUL character); 403 `FORBIDDEN_ROLE`; 404 `NOT_FOUND`; 409 `NOT_EDITABLE`; 422 `OUT_OF_PACKAGE`
+- **Audit helper usage** (`modules/audit/audit.service.js`), always with the transaction of the change:
+  - `record(trx, { entity, entityId, action, field, oldValue, newValue, actorId, requestId })`, or an array
+  - `recordChanges(trx, { entity, entityId, before, after, fields, actorId, requestId })` — one UPDATE row per changed field; returns the changed fields
+  - `listAudit(trx, entity, entityId)`
+- **Files added / changed:**
+  - `apps/api/src/modules`: `rfi/{routes,controller,service,repo,schemas,mapper}`, `audit/{service,repo}`, `packages/packages.repo.js`, `layers/layers.repo.js`, `auth/auth.service.js` (uses `record`)
+  - `apps/api/src`: `common/schemas.js` (chainage and id schemas), `common/errorHandler.js`, `app.js`
+  - `apps/api/tests/integration`: `rfi.test.js`, `audit.test.js`
+- **DB changes (migrations):** none
+- **Tests:** 217 integration tests passing (95 new for RFIs and audit) — `npm run test:e2e`; 498 unit tests passing — `npm test`. Both also in a `node:20` container. Deliberate mistakes: all caught; one survived at first (audit row outside the transaction) and led to the tests that fail the commit.
+- **How to verify manually:** with Docker and the seed data, `GET /api/v1/rfis` as contractor1 gives 59 RFIs, all PKG1; as contractor2 9, all PKG2.
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - The repo returns rows joined with package, layer and people (`findById` etc.); `toDto(row)` and `toShortDto(row)` in `rfi.mapper.js` need nothing else. `insert`, `update` and `deleteById` return plain rows: read the row again before mapping.
+  - `display_no` is built in SQL (one place, also used by the search).
+  - `lockDraft` and `findVisible(trx, user, id, { forUpdate: true })` in `rfi.service.js` are the pattern for later writes. Every edit adds 1 to `version`.
+  - Audit field names are column names (`layer_id`, `ch_from`); CREATE and DELETE hold the whole row. The seeded CREATE rows hold fewer fields (rfiNo, revision, chFrom, chTo). Phase 22 must show both.
+  - Chainage in JSON: `chainageSchema`; in URLs: `chainageQuerySchema` (a "+" that was not encoded arrives as a space and is accepted).
+  - Attachments (Phase 13) refer to RFIs: deleting a draft must then remove them first.
+  - Tests that need a failing transaction: see `failOnAudit` and `failOnCommit` in `rfi.test.js`.
 
 ---
 

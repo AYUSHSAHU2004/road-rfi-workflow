@@ -1,0 +1,96 @@
+/** SQL of the number people see: PKG1/GSB/0042, PKG1/GSB/0042/R1 or DRAFT-7. */
+const DISPLAY_NO = `COALESCE(rfis.rfi_no, 'DRAFT-' || rfis.id)
+  || CASE WHEN rfis.revision > 0 THEN '/R' || rfis.revision ELSE '' END`;
+
+/** Query for RFIs with everything the mapper needs about packages, layers and people. */
+function rfisWithDetails(trx) {
+  return trx('rfis')
+    .join('packages', 'packages.id', 'rfis.package_id')
+    .join('layers', 'layers.id', 'rfis.layer_id')
+    .join('users as raiser', 'raiser.id', 'rfis.raised_by')
+    .leftJoin('users as engineer', 'engineer.id', 'rfis.assigned_engineer_id')
+    .leftJoin('users as decider', 'decider.id', 'rfis.decided_by')
+    .select(
+      'rfis.*',
+      'packages.code as package_code',
+      'layers.code as layer_code',
+      'layers.name as layer_name',
+      'layers.seq as layer_seq',
+      'raiser.name as raised_by_name',
+      'engineer.name as assigned_engineer_name',
+      'decider.name as decided_by_name',
+      trx.raw(`${DISPLAY_NO} AS display_no`),
+    );
+}
+
+/** Escapes the wildcards of LIKE. */
+const escapeLike = (text) => text.replace(/[\\%_]/g, '\\$&');
+
+/** Adds the list filters; `from` and `to` keep every RFI that shares a metre with the window. */
+function applyFilters(query, { packageId, layerCode, status, from, to, q }) {
+  if (packageId !== undefined) query.where('rfis.package_id', packageId);
+  if (layerCode !== undefined) query.where('layers.code', layerCode);
+  if (status !== undefined) query.whereIn('rfis.status', status);
+  if (from !== undefined) query.where('rfis.ch_to', '>', from);
+  if (to !== undefined) query.where('rfis.ch_from', '<', to);
+  if (q) query.whereRaw(`${DISPLAY_NO} ILIKE ?`, [`%${escapeLike(q)}%`]);
+  return query;
+}
+
+/** Inserts an RFI and returns the plain row. */
+export async function insert(trx, values) {
+  const [row] = await trx('rfis').insert(values).returning('*');
+  return row;
+}
+
+/** Updates an RFI and returns the plain row. */
+export async function update(trx, id, values) {
+  const [row] = await trx('rfis').where({ id }).update(values).returning('*');
+  return row;
+}
+
+/** Deletes an RFI and returns the plain row it had. */
+export async function deleteById(trx, id) {
+  const [row] = await trx('rfis').where({ id }).del().returning('*');
+  return row;
+}
+
+/**
+ * Finds an RFI with details.
+ * @param {import('knex').Knex} trx
+ * @param {number} id
+ * @param {{ forUpdate?: boolean }} [options] forUpdate locks the row until the transaction ends
+ */
+export function findById(trx, id, { forUpdate = false } = {}) {
+  const query = rfisWithDetails(trx).where('rfis.id', id).first();
+  return forUpdate ? query.forUpdate('rfis') : query;
+}
+
+/** Finds RFIs with details by ids. */
+export function findByIds(trx, ids) {
+  return rfisWithDetails(trx).whereIn('rfis.id', ids).orderBy('rfis.id');
+}
+
+/** Finds all revisions of one RFI number, oldest first. */
+export function findRevisionChain(trx, rfiNo) {
+  return rfisWithDetails(trx).where('rfis.rfi_no', rfiNo).orderBy('rfis.revision');
+}
+
+/**
+ * Lists one page of the RFIs in the visible packages.
+ * @returns {Promise<{ rows: object[], total: number }>}
+ */
+export async function list(trx, { page, pageSize, sort, ...filters }, visiblePackageIds) {
+  const query = applyFilters(rfisWithDetails(trx), filters);
+  query.whereIn('rfis.package_id', visiblePackageIds);
+
+  const { count } = await query.clone().clearSelect().count('rfis.id').first();
+  const rows = await query
+    .orderBy([
+      { column: `rfis.${sort.column}`, order: sort.order, nulls: 'last' },
+      { column: 'rfis.id', order: 'desc' },
+    ])
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+  return { rows, total: count };
+}

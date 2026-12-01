@@ -2,7 +2,8 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { unauthorized } from '../../common/errors.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../common/tokens.js';
-import { insertAudit } from '../audit/audit.repo.js';
+import { db } from '../../db/knex.js';
+import { record } from '../audit/audit.service.js';
 import { findByEmail, findById } from '../users/users.repo.js';
 import { assertActive, getProfile } from '../users/users.service.js';
 
@@ -24,7 +25,7 @@ export async function login({ email, password }, requestId) {
   assertActive(user);
 
   const { id } = user;
-  await insertAudit({ entity: 'user', entityId: id, action: 'LOGIN', actorId: id, requestId });
+  await record(db, { entity: 'user', entityId: id, action: 'LOGIN', actorId: id, requestId });
   return {
     accessToken: signAccessToken(user),
     refreshToken: signRefreshToken(user),

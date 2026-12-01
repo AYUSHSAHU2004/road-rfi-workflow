@@ -1,18 +1,16 @@
-import { clock } from '../../common/clock.js';
-import { db } from '../../db/knex.js';
+/** Inserts audit rows. */
+export function insertAll(trx, rows) {
+  return trx('audit_log').insert(rows);
+}
 
-/**
- * Adds one row to the audit log.
- * @param {{ entity: string, entityId: number, action: string, actorId: number, requestId: string }} entry
- * @param {import('knex').Knex} [trx]
- */
-export function insertAudit({ entity, entityId, action, actorId, requestId }, trx = db) {
-  return trx('audit_log').insert({
-    entity,
-    entity_id: String(entityId),
-    action,
-    actor_id: actorId,
-    request_id: requestId,
-    at: clock.now(),
-  });
+/** Lists the audit rows of one record with the names of the actors, newest first. */
+export function listByEntity(trx, entity, entityId) {
+  return trx('audit_log')
+    .leftJoin('users', 'users.id', 'audit_log.actor_id')
+    .where({ entity, entity_id: String(entityId) })
+    .orderBy([
+      { column: 'audit_log.at', order: 'desc' },
+      { column: 'audit_log.id', order: 'desc' },
+    ])
+    .select('audit_log.*', 'users.name as actor_name');
 }

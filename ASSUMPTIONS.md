@@ -33,3 +33,8 @@
 31. The packages of a user are those they may see: contractors by company, engineers and PMs by assignment, admins all.
 32. A missing, malformed or wrongly signed access token is UNAUTHENTICATED; only a valid but old one is TOKEN_EXPIRED. Refresh problems of any kind, also a disabled account, are INVALID_REFRESH.
 33. All login attempts count for the limit of 5 per minute and IP, also successful ones. The counter is in memory, per API process.
+34. Everyone who may see a package sees all its RFIs, also the drafts of the contractor.
+35. Any contractor user of the package's company may edit or delete a draft, not only the person who raised it.
+36. The API requires a description (1 to 2000 characters), although the database allows none.
+37. Editing a draft does not need a version: edits are applied one after the other, and each adds 1 to `version`. An edit without changes does nothing.
+38. In lists, RFIs without a submission date come last. The chainage window keeps every RFI that shares at least one metre with it.

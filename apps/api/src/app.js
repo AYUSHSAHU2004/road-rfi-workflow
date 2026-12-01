@@ -10,6 +10,7 @@ import { requestId } from './common/requestId.js';
 import { config } from './config.js';
 import { createAuthRoutes } from './modules/auth/auth.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
+import { rfiRoutes } from './modules/rfi/rfi.routes.js';
 import { meRoutes } from './modules/users/users.routes.js';
 
 /** nginx (or the Vite proxy) is the one proxy in front of the API; needed for req.ip. */
@@ -21,6 +22,7 @@ function createApiRouter() {
   router.use('/health', healthRoutes);
   router.use('/auth', createAuthRoutes());
   router.use('/me', meRoutes);
+  router.use('/rfis', rfiRoutes);
   return router;
 }
 
