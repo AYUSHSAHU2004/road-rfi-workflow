@@ -1,3 +1,4 @@
+import * as partialService from './rfi.partial.service.js';
 import * as rfiService from './rfi.service.js';
 
 /** POST /rfis */
@@ -39,6 +40,11 @@ export async function approve(req, res) {
 /** POST /rfis/:id/reject */
 export async function reject(req, res) {
   res.json(await rfiService.reject(req.user, req.params.id, req.body, req.id));
+}
+
+/** POST /rfis/:id/partial-approve */
+export async function partialApprove(req, res) {
+  res.json(await partialService.partialApprove(req.user, req.params.id, req.body, req.id));
 }
 
 /** POST /rfis/:id/resubmit */

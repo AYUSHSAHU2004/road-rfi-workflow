@@ -51,3 +51,11 @@
 49. A resubmitted revision keeps its package and layer; its range and description can be edited before submitting.
 50. The schedule note and the approval remarks are stored with the RFI (migration 012).
 51. A visit may be scheduled up to 5 minutes in the past, for clock differences.
+52. A partial approval approves exactly one contiguous sub-range; if it is in the middle, two remainder revisions are created.
+53. PARTLY_APPROVED counts as approved for its (shrunk) range in progress and in the layer rule.
+54. A remainder also keeps the assigned engineer, the visit and inspection times and the inspection notes of the RFI it was cut from, because that stretch was inspected too.
+55. The reason of a partial approval is stored on the remainders, as their reject reason.
+56. Uploads and deletions of attachments appear in the audit trail of their RFI and do not change its version.
+57. A file must fit its declared type in three ways: MIME type, extension and first bytes.
+58. nginx accepts uploads up to 55 MB (5 files of 10 MB), so the API can answer a too large file with its own clear error.
+59. A resubmitted revision starts without attachments; those of the rejected RFI stay with it.

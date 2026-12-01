@@ -11,6 +11,14 @@ export function formatRfiNo(packageCode, layerCode, no) {
 }
 
 /**
+ * Returns the revision after the highest one. Lock the revisions first (repo.lockRevisions).
+ * @param {Array<{ revision: number }>} chain all revisions of one RFI number
+ */
+export function nextRevisionNo(chain) {
+  return Math.max(...chain.map((rfi) => rfi.revision)) + 1;
+}
+
+/**
  * Takes the next number of a package and layer. The row of the sequence stays locked until the
  * transaction ends: concurrent submits wait, and a rolled back one leaves no gap.
  * @param {import('knex').Knex.Transaction} trx

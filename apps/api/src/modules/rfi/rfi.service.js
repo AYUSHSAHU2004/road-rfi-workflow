@@ -1,12 +1,15 @@
 import { contains, formatRange, RFI_STATUS } from '@rfi/shared';
 import { clock } from '../../common/clock.js';
-import { badRequest, conflict, notFound, unprocessable } from '../../common/errors.js';
+import { badRequest, conflict, unprocessable } from '../../common/errors.js';
 import { assertPackageVisible, visiblePackageIds } from '../../common/scope.js';
 import { db } from '../../db/knex.js';
 import { listAudit, record, recordChanges } from '../audit/audit.service.js';
+import { deleteAllOfRfi } from '../attachments/attachments.service.js';
+import { removeFiles } from '../attachments/storage.js';
 import { findLayerByCode } from '../layers/layers.repo.js';
 import { findPackageById } from '../packages/packages.repo.js';
-import { nextRfiNo } from './numbering.js';
+import { nextRevisionNo, nextRfiNo } from './numbering.js';
+import { auditContext, ENTITY, findVisible } from './rfi.access.js';
 import { findResubmission, listAllowedActions } from './rfi.actions.js';
 import { toDto, toShortDto } from './rfi.mapper.js';
 import * as repo from './rfi.repo.js';
@@ -17,17 +20,8 @@ import { checkNoOverlap } from './rules/overlapRule.js';
 import { assertVersion, staleError } from './rules/staleRule.js';
 import { assertTransition } from './rules/transitionRule.js';
 
-const ENTITY = 'rfi';
 const SCHEDULE_TOLERANCE_MS = 5 * 60_000;
 const DRAFT_COLUMNS = ['package_id', 'layer_id', 'ch_from', 'ch_to', 'description'];
-
-/** Finds an RFI the user may see, or throws 404. */
-async function findVisible(trx, user, id, options) {
-  const row = await repo.findById(trx, id, options);
-  if (!row) throw notFound('NOT_FOUND', 'Not found');
-  await assertPackageVisible(user, row.package_id, trx);
-  return row;
-}
 
 /** Finds and locks a draft the user may change. */
 async function lockDraft(trx, user, id) {
@@ -83,14 +77,6 @@ function assertTargetKept(before, after) {
   }
 }
 
-/** The fields every audit entry of this request has in common. */
-const auditContext = (user, id, requestId) => ({
-  entity: ENTITY,
-  entityId: id,
-  actorId: user.id,
-  requestId,
-});
-
 /**
  * Creates a draft. Overlaps and layers below are checked on submit, not here.
  * @param {object} user req.user
@@ -145,13 +131,16 @@ export function updateDraft(user, id, input, requestId) {
   });
 }
 
-/** Deletes a draft for good; the audit log keeps the row. */
-export function deleteDraft(user, id, requestId) {
-  return db.transaction(async (trx) => {
+/** Deletes a draft and its attachments for good; the audit log keeps the row. */
+export async function deleteDraft(user, id, requestId) {
+  const storedNames = await db.transaction(async (trx) => {
     await lockDraft(trx, user, id);
+    const names = await deleteAllOfRfi(trx, user, id, requestId);
     const row = await repo.deleteById(trx, id);
     await record(trx, { ...auditContext(user, id, requestId), action: 'DELETE', oldValue: row });
+    return names;
   });
+  await removeFiles(storedNames);
 }
 
 /**
@@ -168,7 +157,7 @@ export function deleteDraft(user, id, requestId) {
  * @param {() => void} [change.extraChecks] more rules, after the state machine
  * @returns {Promise<object>} the changed RFI as dto
  */
-async function applyTransition(trx, change) {
+export async function applyTransition(trx, change) {
   const { user, requestId, rfi, to, expectedVersion, patch, extraChecks } = change;
   assertVersion(rfi, expectedVersion);
   assertTransition(rfi.status, to, user.role);
@@ -284,14 +273,14 @@ export function reject(user, id, { version, reason }, requestId) {
  * @returns {Promise<number>} the number of the new revision
  */
 async function nextRevision(trx, source) {
-  // The lock lets two resubmits of one RFI number run only one after the other.
+  // The lock lets changes to the revisions of one RFI number run only one after the other.
   await repo.lockRevisions(trx, source.rfi_no);
   const chain = await repo.findRevisionChain(trx, source.rfi_no);
   const newer = findResubmission(chain, source.id);
   if (newer) {
     throw conflict('ALREADY_RESUBMITTED', `Already resubmitted as ${newer.display_no}`);
   }
-  return Math.max(...chain.map((rfi) => rfi.revision)) + 1;
+  return nextRevisionNo(chain);
 }
 
 /**

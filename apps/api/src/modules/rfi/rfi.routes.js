@@ -9,6 +9,7 @@ import {
   createDraftSchema,
   inspectSchema,
   listQuerySchema,
+  partialApproveSchema,
   rejectSchema,
   resubmitSchema,
   scheduleSchema,
@@ -38,3 +39,9 @@ rfiRoutes.post('/:id/schedule', engineerOnly, withIdAnd(scheduleSchema), control
 rfiRoutes.post('/:id/inspect', engineerOnly, withIdAnd(inspectSchema), controller.inspect);
 rfiRoutes.post('/:id/approve', engineerOnly, withIdAnd(approveSchema), controller.approve);
 rfiRoutes.post('/:id/reject', engineerOnly, withIdAnd(rejectSchema), controller.reject);
+rfiRoutes.post(
+  '/:id/partial-approve',
+  engineerOnly,
+  withIdAnd(partialApproveSchema),
+  controller.partialApprove,
+);

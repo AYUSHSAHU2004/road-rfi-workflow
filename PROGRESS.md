@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 13
+- **Current phase:** 14
 - **Last updated:** 2026-12-01
-- **Next step:** Phase 13 — Partial approval + attachments
+- **Next step:** Phase 14 — Progress + strip APIs + panel scenario test
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -37,7 +37,7 @@
 - [x] Phase 10 — Audit service + RFI drafts and reads
 - [x] Phase 11 — Submit: layer rule, overlap rule, numbering
 - [x] Phase 12 — Workflow transitions, optimistic locking, resubmit
-- [ ] Phase 13 — Partial approval + attachments
+- [x] Phase 13 — Partial approval + attachments
 - [ ] Phase 14 — Progress + strip APIs + panel scenario test
 - [ ] Phase 15 — Planned vs actual, stuck stretches, plan upload
 - [ ] Phase 16 — Admin APIs, lookups, audit viewer, demo reset (+ API reference)
@@ -495,6 +495,40 @@ Demo logins (password `demo123`):
   - Submit has no version in its body (it locks the row). Its audit now also has `submitted_at`.
   - `allowedActions` already lists `partialApprove` for the assigned engineer; the endpoint comes in Phase 13.
 
+### Phase 13 — Partial approval + attachments
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** partial approval that splits an RFI, and file attachments with access checks.
+- **API endpoints added:**
+  - `POST /api/v1/rfis/:id/partial-approve` (assigned ENGINEER) — `{ version, approvedFrom, approvedTo, reason (5 to 2000) }` -> `{ approved: dto, remainders: [dto] }`
+  - `GET /api/v1/rfis/:id/attachments` — `{ items: [{ id, originalName, mime, sizeBytes, uploadedBy, uploadedAt }], canUpload }`
+  - `POST /api/v1/rfis/:id/attachments` — multipart, field `files`, 201 `{ items }`
+  - `GET /api/v1/attachments/:attachmentId/download` — the file, inline
+  - `DELETE /api/v1/attachments/:attachmentId` — 204
+- **Split algorithm** (`rfi.partial.service.js`, one transaction): lock all revisions of the number; `applyTransition` to PARTLY_APPROVED with the smaller range (stale version, role, assignment and range are checked there); `subtract([whole], [approved])` gives 1 or 2 pieces; insert one REJECTED revision per piece in chainage order; audit. The original keeps its id, number and revision and stands for the approved part.
+- **Revision numbering of remainders:** highest revision of the number + 1, then + 1 per piece (`nextRevisionNo`). `parent_rfi_id` is the split RFI. A remainder inherits number, package, layer, description, raiser, assigned engineer, submitted, scheduled and inspected times and the inspection notes; its reason is the one given. It is resubmitted like any rejected RFI.
+- **Audit:** on the original STATUS_CHANGE, UPDATE `ch_from`/`ch_to`/`decided_at`/`decided_by` and SPLIT (old range, approved range, remainders); on each remainder SPLIT_REMAINDER with the whole row. Attachments: CREATE and DELETE with field `attachment` in the trail of the RFI.
+- **Attachment rules:** up to 5 files per upload, 10 MB each, JPEG, PNG or PDF. Type, extension and first bytes must all fit. Contractor of the company while DRAFT or SUBMITTED; assigned engineer while SCHEDULED or INSPECTED; PM and ADMIN never. Deleting: only the uploader, only while they may still upload. Stored in `UPLOAD_DIR` as UUID + extension; the folder is not served. A failed upload removes its files; deleting a draft deletes its attachments.
+- **Error codes added:** 422 `INVALID_PARTIAL`; 400 `FILE_TYPE`, `INVALID_UPLOAD` (too many files, other field, broken body), `NO_FILES`; 413 `FILE_TOO_LARGE`; 409 `ATTACHMENTS_CLOSED`; 403 `NOT_UPLOADER`; 404 `FILE_MISSING`
+- **Files added / changed:**
+  - `apps/api/src/modules/rfi`: `rfi.partial.service.js`, `rfi.access.js` (`findVisible`, `auditContext`), `rules/partialRule.js`, `numbering.js`, `rfi.{service,schemas,controller,routes}.js`
+  - `apps/api/src/modules/attachments`: `attachments.{routes,controller,service,repo}.js`, `attachmentRule.js`, `fileTypes.js`, `storage.js`, `upload.js`
+  - `apps/api`: `src/app.js`, `package.json` (`multer`), `tests/setupEnv.js` (`UPLOAD_DIR`), `tests/integration/{rfi.partial,attachments}.test.js`
+  - `apps/web/nginx.conf` (upload limit 55 MB, was 12 MB), `package-lock.json`
+- **DB changes (migrations):** none
+- **Tests:** 434 integration tests passing (82 new) — `npm run test:e2e`; 503 unit tests passing — `npm test`. Both also in a `node:20` container. Deliberate mistakes were caught; one survived at first (no lock when two revisions of one number are split at once) and led to a new test.
+- **How to verify manually:** with Docker and the seed data, take an INSPECTED RFI as engineer1 and approve a part of it (commands in the phase's chat message).
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - Progress counts `ch_from` to `ch_to` of APPROVED and PARTLY_APPROVED rows; a PARTLY_APPROVED row already has the smaller range. Do not subtract remainders.
+  - Panel example (API level): WMM 10+000 to 10+500 partly approved on 10+000 to 10+300 gives 300 m; the km figure itself comes in Phase 14.
+  - Downloads need the Authorization header: the web app must fetch them as a blob, a plain link does not work.
+  - `attachmentRoutes` is mounted before `/rfis` and has its own full paths.
+  - Attachments do not change the RFI's version.
+  - Lock order when several revisions matter: `lockRevisions` first, then single rows.
+  - Deliberate-mistake runs: use a copy outside the repo with a time limit. One run that hung left a broken line in the working tree for a while (restored and verified).
+
 ---
 
 ## Open issues / TODO (running list)
@@ -509,6 +543,7 @@ Demo logins (password `demo123`):
 - Port 4000 is published next to nginx. A client that calls it directly can fake `X-Forwarded-For` and get around the login limit; do not publish it in a real deployment (Phase 24).
 - Docker Compose sets `COOKIE_SECURE=false` because it serves plain http; set it to true behind https (Phase 24).
 - Logout only clears the cookie; a copied refresh token stays valid until it expires or the account is disabled (Phase 24).
+- Uploaded files are checked by type, extension and first bytes, not scanned for viruses. There is no limit on the total per RFI (Phase 24).
 - PHASE_PROMPTS.md (named in the original template) is not in the repo.
 - Assumptions proposed in chat, to confirm and copy to ASSUMPTIONS.md in their phases: (a) partial approval shrinks the RFI's range to the approved part, the original stays in the audit log; (b) one revision counter per base number, leftovers R1 and R2, then resubmitting R1 gives R3; (c) the layer-below check uses merged approved ranges, EMB has no layer below; (d) overlap and layer rules are checked on submit, not for drafts.
 

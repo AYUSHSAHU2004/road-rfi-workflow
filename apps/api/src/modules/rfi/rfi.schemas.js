@@ -54,6 +54,12 @@ export const scheduleSchema = z.object({
 export const inspectSchema = z.object({ version, notes: requiredText });
 export const approveSchema = z.object({ version, remarks: optionalText });
 export const rejectSchema = z.object({ version, reason: requiredText });
+export const partialApproveSchema = z.object({
+  version,
+  approvedFrom: chainageSchema,
+  approvedTo: chainageSchema,
+  reason: requiredText,
+});
 export const resubmitSchema = z.object({ version });
 
 const statusListSchema = z
