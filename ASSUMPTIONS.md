@@ -23,3 +23,8 @@
 21. The description of an RFI is optional; package, layer, range and the person who raised it are required, also for drafts.
 22. Nothing is deleted by cascade: a row that others refer to cannot be deleted.
 23. The audit log is protected against everyone who uses the app, including session settings that turn triggers off. A database owner who drops the triggers is out of scope.
+24. Seeds only fill an empty database: each seed file does nothing when its table already has rows, and nothing is ever deleted (audit_log is append-only). To start over: `docker compose down -v`.
+25. The seed brief asked for WMM approved on 0+000 to 3+000 and also for an idle GSB stretch 2+000 to 2+500 without WMM. WMM is therefore seeded on 0+000 to 2+000 and 2+500 to 3+000.
+26. EMB is seeded without gaps on 0+000 to 12+000, because SG is approved on all of it and needs EMB below.
+27. `scheduled_at` is the date and time of the planned site visit, not the moment it was planned.
+28. Monthly plans are seeded for the last 6 months, the current month and the next 3 months; months follow IST.

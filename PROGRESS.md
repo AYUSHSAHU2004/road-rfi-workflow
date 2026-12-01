@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 8
+- **Current phase:** 9
 - **Last updated:** 2026-12-01
-- **Next step:** Phase 8 — Seed data (panel set-up + realistic data + plans)
+- **Next step:** Phase 9 — Auth and users
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -30,7 +30,7 @@
 
 **Database**
 - [x] Phase 7 — Schema, EXCLUDE constraint, audit trigger, test DB helpers
-- [ ] Phase 8 — Seed data (panel set-up + realistic data + plans)
+- [x] Phase 8 — Seed data (panel set-up + realistic data + plans)
 
 **Backend**
 - [ ] Phase 9 — Auth and users
@@ -96,11 +96,22 @@ docker compose down -v       # stop and delete all data
 npm run dev -w @rfi/api      # API only, needs .env and Postgres
 npm run dev -w @rfi/web      # web only, http://localhost:3000, proxies /api to port 4000
 npm test                     # unit tests
+npm run migrate -w @rfi/api  # migrations from the host, needs .env
+npm run seed -w @rfi/api     # demo data from the host; does nothing if it is already there
 npm run test:coverage        # coverage of the shared functions (min. 95%, state machine 100%)
 npm run test:e2e             # integration tests (needs Docker)
 ```
 
-Demo logins (password `demo123`): contractor1@demo.com, contractor2@demo.com, engineer1@demo.com, engineer2@demo.com, pm@demo.com, admin@demo.com
+Demo logins (password `demo123`):
+
+| Login | Name | Packages |
+| --- | --- | --- |
+| contractor1@demo.com | Suresh Patel (Shree Infra) | PKG1 |
+| contractor2@demo.com | Amit Verma (Bharat Roadways) | PKG2 |
+| engineer1@demo.com | Ravi Kumar | PKG1, PKG2 |
+| engineer2@demo.com | Anita Singh | PKG1 |
+| pm@demo.com | Priya Menon | PKG1, PKG2 |
+| admin@demo.com | Admin User | none |
 
 ---
 
@@ -315,6 +326,43 @@ Demo logins (password `demo123`): contractor1@demo.com, contractor2@demo.com, en
   - testcontainers stays on 11: version 12 needs Node 22.
   - Factory RFI numbers start above 9000 and packages are PKG1, PKG2, ...; pass `code` when a test needs a fixed one.
 
+### Phase 8 — Seed data
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** demo data that loads on the first `docker compose up`: 68 RFIs (59 on PKG1, 9 on PKG2), plans and audit rows. All dates are relative to the moment of seeding.
+- **Seed files** (`apps/api/src/db/seeds`), each in a transaction and only when the table it fills is empty:
+  - `01_companies_users` — 3 companies, 6 users
+  - `02_packages_layers` — PKG1, PKG2, 6 layers, 7 package memberships
+  - `03_rfis_panel` — the panel set-up (4 RFIs on PKG1)
+  - `04_rfis_realistic` — 64 RFIs on PKG1 and PKG2, then the numbers of all RFIs and `rfi_number_seq`
+  - `05_monthly_plans` — 120 rows: 2 packages x 6 layers x 10 months (last 6, current, next 3)
+  - `06_audit_seed` — one CREATE row (entity `rfi`) per RFI, by the person who raised it
+- **Demo logins:** password `demo123` — contractor1@demo.com (Suresh Patel, PKG1), contractor2@demo.com (Amit Verma, PKG2), engineer1@demo.com (Ravi Kumar, PKG1 + PKG2), engineer2@demo.com (Anita Singh, PKG1), pm@demo.com (Priya Menon, PKG1 + PKG2), admin@demo.com (Admin User)
+- **Panel set-up (PKG1):** EMB and SG approved 8+000 to 12+000; GSB approved 10+000 to 10+500 and 10+700 to 11+000, 5 days ago by engineer1; no WMM in 10+000 to 11+000.
+- **Examples on PKG1:**
+  - Idle over 30 days: SG 5+000 to 6+000 (40 days, no GSB); GSB 2+000 to 2+500 (35 days, no WMM)
+  - Waiting over 48 h: EMB 12+000 to 12+500 and GSB 6+000 to 6+500 (SUBMITTED), GSB 4+500 to 5+000 (SCHEDULED, visit overdue)
+  - Rejected: EMB 14+000 to 14+500 (open); GSB 4+000 to 4+500 (R1 approved); WMM 3+000 to 3+500 (R1 submitted)
+  - Partly approved: GSB 3+500 to 3+800 (PKG1/GSB/0009), leftover 3+800 to 4+000 is its rejected R1
+  - Km done: EMB 12.0, SG 12.0, GSB 5.1, WMM 2.5, DBM 1.5, BC 0.5
+- **Files added / changed:**
+  - `apps/api/src/db`: `seeds/01` to `06`, `seedHelpers.js`, `seed.js`; removed `seeds/.gitkeep`
+  - `apps/api`: `package.json` (`bcrypt`, `seed` script), `docker-entrypoint.sh` (runs `seed.js`), `tests/integration/seed.test.js`
+  - Root: `package-lock.json`
+- **API endpoints added:** none
+- **DB changes (migrations):** none
+- **Tests:** 65 integration tests passing (schema 51, seed 14) — `npm run test:e2e`; 494 unit tests passing — `npm test`. Both also in a `node:20` container. Seven deliberate mistakes in the seeds were all caught.
+- **How to verify manually:** `docker compose down -v && docker compose up --build -d`, then `docker compose exec db psql -U rfi -c "select status, count(*) from rfis group by 1"` (68 in total). Starting again logs "Seeds skipped: users table is filled".
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - The entrypoint runs `node src/db/seed.js` instead of `npx knex seed:run`: it puts all seed files in one transaction, so a failing seed leaves no users behind and the next start tries again. `npx knex seed:run` also works.
+  - Idle examples and "approved less than 30 days ago" hold when seeding. A database that stays up for days gets more idle and waiting stretches: reset it with `docker compose down -v`.
+  - `rfi_no` holds the base number (`PKG1/GSB/0007`); the revision is its own column and "/R1" is added for display.
+  - Seeded rows follow assumptions (a) and (b) in the open issues. If those change, `insertPartlyApproved` in `04_rfis_realistic.js` changes too.
+  - `scheduled_at` is the date and time of the site visit; `assigned_engineer_id` is set from SCHEDULED on. `version` is 1 plus one per status change.
+  - Seed dates use the clock, so a test that freezes it gets stable data.
+
 ---
 
 ## Open issues / TODO (running list)
@@ -324,7 +372,7 @@ Demo logins (password `demo123`): contractor1@demo.com, contractor2@demo.com, en
 - `npm audit`: 26 moderate findings, all in development packages (through `glob`, `minimatch` and `uuid` in Jest, nodemon and testcontainers). Production dependencies: 0.
 - Knex prints its own connection warnings as plain text next to the JSON logs (Phase 24).
 - The Docker health check writes one request log line every 10 s; leave `/health` out of the request log (Phase 24).
-- The JWT secrets have public default values in `docker-compose.yml`, so the demo starts without `.env`; a real deployment must set its own (Phase 24).
+- The JWT secrets have public default values in `docker-compose.yml`, so the demo starts without `.env`; a real deployment must set its own and set `DEMO_MODE=false`, or it gets the demo logins (Phase 24).
 - The API connects as the database owner, who could drop the audit triggers. For a real deployment use a second role without ownership (Phase 24).
 - PHASE_PROMPTS.md (named in the original template) is not in the repo.
 - Assumptions proposed in chat, to confirm and copy to ASSUMPTIONS.md in their phases: (a) partial approval shrinks the RFI's range to the approved part, the original stays in the audit log; (b) one revision counter per base number, leftovers R1 and R2, then resubmitting R1 gives R3; (c) the layer-below check uses merged approved ranges, EMB has no layer below; (d) overlap and layer rules are checked on submit, not for drafts.
@@ -333,7 +381,7 @@ Demo logins (password `demo123`): contractor1@demo.com, contractor2@demo.com, en
 
 ## Panel scenario checklist (must stay green)
 
-- [ ] GSB approved on 10+000–10+500 and 10+700–11+000 (seeded)
+- [x] GSB approved on 10+000–10+500 and 10+700–11+000 (seeded)
 - [ ] WMM 10+000–11+000 refused with "GSB not approved on 10+500 to 10+700"
 - [ ] WMM 10+000–10+500, partly approved 10+000–10+300 → WMM km done = 0.3
 - [ ] Approve one RFI from two browsers at once → one succeeds, other sees clear message

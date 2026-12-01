@@ -21,7 +21,7 @@ npx knex migrate:latest
 if [ "$DEMO_MODE" = "true" ]; then
   users_state=$(node src/db/usersState.js)
   if [ "$users_state" = "empty" ]; then
-    npx knex seed:run
+    node src/db/seed.js
   else
     echo "Seeds skipped: users table is $users_state"
   fi
