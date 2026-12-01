@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 2
+- **Current phase:** 3
 - **Last updated:** 2026-12-01
-- **Next step:** Phase 2 — API skeleton
+- **Next step:** Phase 3 — Web skeleton
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -20,7 +20,7 @@
 
 **Setup**
 - [x] Phase 1 — Monorepo and tooling
-- [ ] Phase 2 — API skeleton (Express, errors, validation, clock, health)
+- [x] Phase 2 — API skeleton (Express, errors, validation, clock, health)
 - [ ] Phase 3 — Web skeleton (Vite, Tailwind, router, query, API client)
 - [ ] Phase 4 — Docker Compose, one-command start
 
@@ -79,6 +79,7 @@
 
 ```bash
 docker compose up            # app on http://localhost:3000, API on /api/v1
+npm run dev -w @rfi/api      # API only, needs .env and Postgres
 npm test                     # unit tests
 npm run test:e2e             # integration tests (needs Docker)
 ```
@@ -125,13 +126,39 @@ Demo logins (password `demo123`): contractor1@demo.com, contractor2@demo.com, en
   - Integration tests run with `--passWithNoTests`; remove that flag when the first one is added.
   - `.gitignore` ignores every folder named `uploads`, so never give a source folder that name.
 
+### Phase 2 — API skeleton
+
+- **Status:** done
+- **Date:** 2026-12-01
+- **Built:** Express 5 app with Zod-checked config, pino logging, request ids, JSON errors, validation middleware, injectable clock, Knex and a DB-backed health check. Graceful shutdown on SIGTERM/SIGINT. No business features.
+- **Files added / changed:**
+  - `apps/api/src`: `app.js`, `server.js`, `config.js`, `db/knex.js`, `db/migrations/.gitkeep`, `db/seeds/.gitkeep`, `modules/health/health.routes.js`
+  - `apps/api/src/common`: `errors.js`, `errorHandler.js`, `notFound.js`, `validate.js`, `requestId.js`, `logger.js`, `clock.js`
+  - `apps/api`: `knexfile.js`, `package.json` (dependencies and scripts), `jest.config.js` (loads `tests/setupEnv.js`)
+  - `apps/api/tests`: `setupEnv.js`, `unit/{app,clock,config,errorHandler,validate}.test.js`; removed `unit/placeholder.test.js`
+  - Root: `package.json` (`test:e2e` now calls the API's `test:e2e`, renamed from `test:integration`), `package-lock.json`
+- **API endpoints added:** `GET /api/v1/health` — 200 `{ status: "ok", db: "up", time }` or 503 `{ status: "degraded", db: "down" }`
+- **Error codes defined:** `VALIDATION_ERROR` 400 (`details.fields: [{ field, message }]`), `INVALID_JSON` 400, `BAD_REQUEST` 4xx, `NOT_FOUND` 404, `OVERLAP` 409 (pg 23P01), `DUPLICATE` 409 (pg 23505), `PAYLOAD_TOO_LARGE` 413, `INTERNAL_ERROR` 500
+- **DB changes (migrations):** none
+- **Tests:** 31 passing, 0 failing (API 29, web 1, shared 1) — command used: `npm test`. Also clean `npm ci`, lint and tests in a `node:20` container. `npm run test:e2e` still has no tests and exits 0.
+- **How to verify manually:** copy `.env.example` to `.env`, start Postgres, `npm run dev -w @rfi/api`, then open `http://localhost:4000/api/v1/health`. Checked against Postgres 16: DB up, down at start, lost and back while running; missing config; port in use; migrate and seed; SIGTERM and SIGINT (Linux) exit 0.
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - Throw errors with the helpers: `conflict('STALE_RFI', 'message', details)`. Async routes need no wrapper in Express 5.
+  - `createApp()` returns the app; mount new features in `createApiRouter()` in `app.js`.
+  - Put `validate()` on the route itself, not on a router: Express resets `req.params` per router level.
+  - The Knex instance is exported as `db`. Its methods are read-only, so unit tests mock `src/db/knex.js` with `jest.unstable_mockModule` and import the app afterwards.
+  - `config.js` reads the root `.env`; real environment variables win. `tests/setupEnv.js` fixes the test values, and its DB URL points nowhere: integration tests must set their own before importing the app.
+  - Each `clock.now()` call returns a new Date; never call `new Date()` for "now".
+
 ---
 
 ## Open issues / TODO (running list)
 
 - Dev machine: a Windows Postgres service already uses port 5432. Make the host port configurable in Docker Compose (Phase 4) or stop that service.
 - Dev machine: the repo is inside OneDrive, which can lock files in `node_modules`.
-- `npm audit`: 18 moderate findings, all through Jest's `glob`/`minimatch` (dev only; `npm audit fix` does not resolve them). Production dependencies: 0.
+- `npm audit`: 19 moderate findings, all through `glob`/`minimatch` in Jest and nodemon (dev only; `npm audit fix` does not resolve them). Production dependencies: 0.
+- Knex prints its own connection warnings as plain text next to the JSON logs (Phase 24).
 - PHASE_PROMPTS.md (named in the original template) is not in the repo.
 - Assumptions proposed in chat, to confirm and copy to ASSUMPTIONS.md in their phases: (a) partial approval shrinks the RFI's range to the approved part, the original stays in the audit log; (b) one revision counter per base number, leftovers R1 and R2, then resubmitting R1 gives R3; (c) the layer-below check uses merged approved ranges, EMB has no layer below; (d) overlap and layer rules are checked on submit, not for drafts.
 
