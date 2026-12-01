@@ -56,3 +56,25 @@ export function endOfDayIST(date) {
 export function toDateIST(time) {
   return new Date(new Date(time).getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
 }
+
+/**
+ * Returns the moment an IST day begins.
+ * @param {string} date "YYYY-MM-DD"
+ * @returns {Date}
+ * @example startOfDayIST('2026-03-05').toISOString() // '2026-03-04T18:30:00.000Z'
+ */
+export function startOfDayIST(date) {
+  return new Date(endOfDayIST(date).getTime() - DAY_MS);
+}
+
+/**
+ * Returns the moment the IST week of a time began, which is Monday 00:00.
+ * @param {string | Date} time
+ * @returns {Date}
+ * @example startOfWeekIST('2026-03-05T09:00:00Z').toISOString() // '2026-03-01T18:30:00.000Z'
+ */
+export function startOfWeekIST(time) {
+  const today = toDateIST(time);
+  const daysSinceMonday = (new Date(today).getUTCDay() + 6) % 7;
+  return new Date(startOfDayIST(today).getTime() - daysSinceMonday * DAY_MS);
+}

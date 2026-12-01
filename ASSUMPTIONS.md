@@ -74,3 +74,12 @@
 72. Planned vs actual, the stuck lists and the plans are for PM, ADMIN and ENGINEER; only PM and ADMIN upload plans.
 73. A plan upload adds and overwrites values; it never deletes months that are not in the file. At most 5000 rows at once.
 74. Submits of the same package and layer are handled one after the other, so the later of two overlapping ones is told which RFI is in the way.
+75. Reordering or adding layers is refused once there are any RFIs, also drafts, because the layer rule depends on the order. Without RFIs an admin may add a layer on top and let two layers change places.
+76. Package bounds can shrink only if every RFI of the package, also drafts and rejected ones, stays inside.
+77. Code and contractor of a package are fixed once it has RFIs, because RFI numbers contain the code and RFIs belong to the contractor. The type of a company is fixed once it has users or packages.
+78. Contractors need a contractor company, all other roles a client company; the admin APIs enforce it.
+79. Admins can neither deactivate themselves nor give up their own admin role, so one admin always remains.
+80. A temporary password is shown once and stays valid until it is reset; changing it yourself is out of scope.
+81. "Approved this week" counts RFIs approved, also in part, since Monday 00:00 IST. "Open" are submitted, scheduled and inspected RFIs; overdue are those of the waiting list.
+82. A rejected RFI awaits resubmission until a revision was made from it, also if that one is still a draft.
+83. The demo reset exists only with DEMO_MODE=true. It deletes everything, including the audit log and the uploaded files, and is the one exception to the append-only rule.

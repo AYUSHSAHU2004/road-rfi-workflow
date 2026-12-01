@@ -57,6 +57,7 @@ describe('errorHandler', () => {
     ['23P01', 'OVERLAP'],
     ['23505', 'DUPLICATE'],
     ['40P01', 'CONCURRENT_CHANGE'],
+    ['55P03', 'CONCURRENT_CHANGE'],
   ])('maps Postgres error %s to 409 %s', async (pgCode, code) => {
     const res = await requestThatThrows(pgError(pgCode));
 

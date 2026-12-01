@@ -12,3 +12,13 @@ export function findLayerBySeq(trx, seq) {
 export function findLayerByCode(trx, code) {
   return trx('layers').where({ code }).first();
 }
+
+/** Finds and locks a layer by id. */
+export function lockLayer(trx, id) {
+  return trx('layers').where({ id }).forUpdate().first();
+}
+
+/** Moves a layer to place 0, which no layer keeps, so two layers can change places. */
+export function parkLayer(trx, id) {
+  return trx('layers').where({ id }).update({ seq: 0 });
+}

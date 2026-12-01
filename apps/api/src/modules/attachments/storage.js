@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { readdir, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { logger } from '../../common/logger.js';
 import { config } from '../../config.js';
@@ -18,4 +18,10 @@ async function removeFile(storedName) {
 /** Removes stored files. Call it after the commit that removed their rows. */
 export async function removeFiles(storedNames) {
   await Promise.all(storedNames.map(removeFile));
+}
+
+/** Removes all stored files. Only for the demo reset. */
+export async function removeAllFiles() {
+  const names = await readdir(UPLOAD_DIR).catch(() => []);
+  await removeFiles(names);
 }

@@ -3,8 +3,10 @@
  * change and its audit rows are saved together or not at all.
  */
 import { isDeepStrictEqual } from 'node:util';
+import { endOfDayIST, startOfDayIST } from '@rfi/shared';
 import { clock } from '../../common/clock.js';
-import { insertAll, listByEntity } from './audit.repo.js';
+import { db } from '../../db/knex.js';
+import { insertAll, list, listByEntity } from './audit.repo.js';
 
 /**
  * @typedef {object} AuditEntry
@@ -96,4 +98,16 @@ export async function recordChanges(trx, { before, after, fields, ...context }) 
 export async function listAudit(trx, entity, entityId) {
   const rows = await listByEntity(trx, entity, entityId);
   return rows.map(toDto);
+}
+
+/**
+ * Lists one page of the whole audit log, newest first.
+ * @param {object} query see auditQuerySchema; from and to are IST days, both included
+ */
+export async function searchAudit({ from, to, ...query }) {
+  const since = from && startOfDayIST(from);
+  const before = to && endOfDayIST(to);
+  const { rows, total } = await list(db, { ...query, since, before });
+  const items = rows.map((row) => ({ entity: row.entity, entityId: row.entity_id, ...toDto(row) }));
+  return { items, page: query.page, pageSize: query.pageSize, total };
 }

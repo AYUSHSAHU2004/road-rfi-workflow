@@ -1,4 +1,5 @@
 import { APPROVED_STATUSES, LIVE_STATUSES, RFI_STATUS } from '@rfi/shared';
+import { containing } from '../../common/sql.js';
 
 /** SQL of the number people see: PKG-1/GSB/0042, PKG-1/GSB/0042/R1 or DRAFT-7. */
 const DISPLAY_NO = `COALESCE(rfis.rfi_no, 'DRAFT-' || rfis.id)
@@ -25,9 +26,6 @@ function rfisWithDetails(trx) {
     );
 }
 
-/** Escapes the wildcards of LIKE. */
-const escapeLike = (text) => text.replace(/[\\%_]/g, '\\$&');
-
 /** Adds the list filters; `from` and `to` keep every RFI that shares a metre with the window. */
 function applyFilters(query, { packageId, layerCode, status, from, to, q }) {
   if (packageId !== undefined) query.where('rfis.package_id', packageId);
@@ -35,7 +33,7 @@ function applyFilters(query, { packageId, layerCode, status, from, to, q }) {
   if (status !== undefined) query.whereIn('rfis.status', status);
   if (from !== undefined) query.where('rfis.ch_to', '>', from);
   if (to !== undefined) query.where('rfis.ch_from', '<', to);
-  if (q) query.whereRaw(`${DISPLAY_NO} ILIKE ?`, [`%${escapeLike(q)}%`]);
+  if (q) query.whereRaw(`${DISPLAY_NO} ILIKE ?`, [containing(q)]);
   return query;
 }
 
@@ -122,6 +120,47 @@ export function findOnStretch(trx, stretch) {
       { column: 'rfis.created_at', order: 'desc' },
       { column: 'rfis.id', order: 'desc' },
     ]);
+}
+
+/** Finds the RFIs of a package, with details, that reach outside a range; drafts included. */
+export function findOutside(trx, packageId, { from, to }) {
+  return rfisWithDetails(trx)
+    .where('rfis.package_id', packageId)
+    .where((outside) => outside.where('rfis.ch_from', '<', from).orWhere('rfis.ch_to', '>', to))
+    .orderBy(['rfis.ch_from', 'rfis.id']);
+}
+
+/** True if there is any RFI, of one package or at all. */
+export async function hasRfis(trx, filter = {}) {
+  return Boolean(await trx('rfis').where(filter).first('id'));
+}
+
+/** Counts the RFIs of a package by status. */
+export function countByStatus(trx, packageId) {
+  return trx('rfis').where({ package_id: packageId }).groupBy('status').select('status').count();
+}
+
+/** Counts the rejected RFIs of a package that no new revision was made from. */
+export async function countNotResubmitted(trx, packageId) {
+  const { count } = await trx('rfis')
+    .where({ package_id: packageId, status: RFI_STATUS.REJECTED })
+    .whereNotExists(
+      trx('rfis as newer').whereRaw('newer.parent_rfi_id = rfis.id').select(trx.raw('1')),
+    )
+    .count()
+    .first();
+  return count;
+}
+
+/** Counts the RFIs of a package that were approved, also in part, since a moment. */
+export async function countApprovedSince(trx, packageId, since) {
+  const { count } = await trx('rfis')
+    .where({ package_id: packageId })
+    .whereIn('status', APPROVED_STATUSES)
+    .where('decided_at', '>=', since)
+    .count()
+    .first();
+  return count;
 }
 
 /** Finds the RFIs, with details, submitted by a moment and not inspected yet, oldest first. */

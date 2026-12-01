@@ -1,9 +1,8 @@
 import { ROLES } from '@rfi/shared';
-import bcrypt from 'bcrypt';
+import { hashPassword } from '../../common/passwords.js';
 import { seedOnce } from '../seedHelpers.js';
 
 const DEMO_PASSWORD = 'demo123';
-const BCRYPT_COST = 10;
 
 const CLIENT = 'Rodic Client (NHAI)';
 const SHREE = 'Shree Infra Pvt Ltd';
@@ -32,7 +31,7 @@ export const seed = seedOnce('users', async (trx) => {
   const users = USERS.map(async ({ login, name, role, company }) => ({
     name,
     email: `${login}@demo.com`,
-    password_hash: await bcrypt.hash(DEMO_PASSWORD, BCRYPT_COST),
+    password_hash: await hashPassword(DEMO_PASSWORD),
     role,
     company_id: companyId(company),
   }));

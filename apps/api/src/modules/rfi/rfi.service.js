@@ -1,6 +1,6 @@
 import { contains, formatRange, RFI_STATUS } from '@rfi/shared';
 import { clock } from '../../common/clock.js';
-import { badRequest, conflict, unprocessable } from '../../common/errors.js';
+import { badRequest, conflict, unprocessable, validationError } from '../../common/errors.js';
 import { assertPackageVisible, visiblePackageIds } from '../../common/scope.js';
 import { db } from '../../db/knex.js';
 import { listAudit, record, recordChanges } from '../audit/audit.service.js';
@@ -35,8 +35,7 @@ async function lockDraft(trx, user, id) {
 /** Throws 400 when the range is reversed, which can happen if an update changes only one end. */
 function assertOrdered({ from, to }) {
   if (from >= to) {
-    const fields = [{ field: 'chTo', message: RANGE_MESSAGE }];
-    throw badRequest('VALIDATION_ERROR', 'Request validation failed', { fields });
+    throw validationError([{ field: 'chTo', message: RANGE_MESSAGE }]);
   }
 }
 

@@ -1,4 +1,10 @@
-import { endOfDayIST, formatDateIST, formatDateTimeIST } from '../src/index.js';
+import {
+  endOfDayIST,
+  formatDateIST,
+  formatDateTimeIST,
+  startOfDayIST,
+  startOfWeekIST,
+} from '../src/index.js';
 
 test.each([
   ['2026-03-05T09:00:00Z', '05 Mar 2026', '05 Mar 2026, 14:30 IST'],
@@ -16,4 +22,17 @@ test.each([
   ['2028-02-29', '2028-02-29T18:30:00.000Z'],
 ])('the IST day %s ends at %s', (date, end) => {
   expect(endOfDayIST(date).toISOString()).toBe(end);
+});
+
+test('an IST day begins at 18:30 UTC of the day before', () => {
+  expect(startOfDayIST('2026-03-01').toISOString()).toBe('2026-02-28T18:30:00.000Z');
+});
+
+test.each([
+  ['Monday 00:00', '2026-03-01T18:30:00Z', '2026-03-01T18:30:00.000Z'],
+  ['a moment before', '2026-03-01T18:29:59Z', '2026-02-22T18:30:00.000Z'],
+  ['Thursday', '2026-03-05T09:00:00Z', '2026-03-01T18:30:00.000Z'],
+  ['Sunday night', '2026-03-08T18:29:59Z', '2026-03-01T18:30:00.000Z'],
+])('the IST week of %s begins on Monday', (_name, time, start) => {
+  expect(startOfWeekIST(time).toISOString()).toBe(start);
 });

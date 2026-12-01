@@ -8,9 +8,11 @@ import { logger } from './common/logger.js';
 import { notFound } from './common/notFound.js';
 import { requestId } from './common/requestId.js';
 import { config } from './config.js';
+import { adminRoutes } from './modules/admin/admin.routes.js';
 import { attachmentRoutes } from './modules/attachments/attachments.routes.js';
 import { createAuthRoutes } from './modules/auth/auth.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
+import { lookupRoutes } from './modules/lookups/lookups.routes.js';
 import { planRoutes } from './modules/plans/plans.routes.js';
 import { progressRoutes } from './modules/progress/progress.routes.js';
 import { rfiRoutes } from './modules/rfi/rfi.routes.js';
@@ -25,11 +27,14 @@ function createApiRouter() {
   router.use('/health', healthRoutes);
   router.use('/auth', createAuthRoutes());
   router.use('/me', meRoutes);
-  // Before /rfis, so its paths below /rfis/:id do not run the login check twice.
+  // Routers without a path come first, so their routes below /rfis and /packages do not run the
+  // login check twice.
   router.use(attachmentRoutes);
+  router.use(lookupRoutes);
   router.use('/rfis', rfiRoutes);
   router.use('/packages', progressRoutes);
   router.use('/plans', planRoutes);
+  router.use('/admin', adminRoutes);
   return router;
 }
 

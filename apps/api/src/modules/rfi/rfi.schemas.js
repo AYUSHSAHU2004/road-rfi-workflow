@@ -1,10 +1,14 @@
 import { RFI_STATUS } from '@rfi/shared';
 import { z } from 'zod';
-import { chainageQuerySchema, chainageSchema } from '../../common/schemas.js';
+import {
+  atLeastOneField,
+  chainageQuerySchema,
+  chainageSchema,
+  pageFields,
+} from '../../common/schemas.js';
 
 const MAX_TEXT_LENGTH = 2000;
 const MIN_REASON_LENGTH = 5;
-const MAX_PAGE_SIZE = 100;
 const SORT_PATTERN = /^(submitted_at|created_at|updated_at|ch_from|rfi_no|status):(asc|desc)$/;
 
 export const RANGE_MESSAGE = 'must be after chFrom';
@@ -30,9 +34,7 @@ export const createDraftSchema = z.object(draftFields).refine(...orderedRange);
 export const updateDraftSchema = z
   .object(draftFields)
   .partial()
-  .refine((input) => Object.values(input).some((value) => value !== undefined), {
-    message: 'give at least one field to change',
-  })
+  .refine(...atLeastOneField)
   .refine(...orderedRange);
 
 const version = z.int().positive();
@@ -84,8 +86,7 @@ export const listQuerySchema = z
     from: chainageQuerySchema.optional(),
     to: chainageQuerySchema.optional(),
     q: z.string().trim().optional(),
-    page: z.coerce.number().int().min(1).default(1),
-    pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(20),
+    ...pageFields,
     sort: sortSchema,
   })
   .refine(({ from, to }) => isOrdered(from, to), { path: ['to'], message: 'must be after from' });

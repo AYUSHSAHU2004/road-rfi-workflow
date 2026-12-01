@@ -24,3 +24,4 @@ progressRoutes.get(
   controller.getPlannedVsActual,
 );
 progressRoutes.get('/:id/stuck', managementOnly, withId(), controller.getStuck);
+progressRoutes.get('/:id/summary', managementOnly, withId(), controller.getSummary);

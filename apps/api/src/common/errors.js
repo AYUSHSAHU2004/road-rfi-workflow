@@ -29,3 +29,10 @@ export const forbidden = withStatus(403);
 export const notFound = withStatus(404);
 export const conflict = withStatus(409);
 export const unprocessable = withStatus(422);
+
+/**
+ * Builds the 400 for invalid input.
+ * @param {Array<{ field: string, message: string }>} fields
+ */
+export const validationError = (fields) =>
+  badRequest('VALIDATION_ERROR', 'Request validation failed', { fields });

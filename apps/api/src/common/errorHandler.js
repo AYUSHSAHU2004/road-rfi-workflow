@@ -1,6 +1,20 @@
 import { z } from 'zod';
-import { AppError, badRequest, conflict } from './errors.js';
+import { AppError, badRequest, conflict, validationError } from './errors.js';
 import { logger } from './logger.js';
+
+/** What is already taken, by the constraint that refuses it. */
+const UNIQUE_MESSAGES = {
+  companies_name_unique: 'A company with this name already exists',
+  packages_code_unique: 'A package with this code already exists',
+  layers_code_unique: 'A layer with this code already exists',
+  users_email_unique: 'A user with this email already exists',
+};
+
+const concurrentChange = () =>
+  conflict(
+    'CONCURRENT_CHANGE',
+    'Someone else changed the same data at the same time. Refresh and try again.',
+  );
 
 const PG_ERRORS = {
   '23P01': () =>
@@ -9,14 +23,16 @@ const PG_ERRORS = {
       'Another RFI on this stretch was submitted at the same time. Refresh and check.',
     ),
   // A deadlock: Postgres cancelled this transaction, the other one goes on.
-  '40P01': () =>
-    conflict(
-      'CONCURRENT_CHANGE',
-      'Someone else changed the same data at the same time. Refresh and try again.',
-    ),
+  '40P01': concurrentChange,
+  // A table that stays in use, so it cannot be locked.
+  '55P03': concurrentChange,
   // A NUL character, which Postgres cannot store in text.
   22021: () => badRequest('INVALID_TEXT', 'The text contains a character that is not allowed'),
-  23505: () => conflict('DUPLICATE', 'A record with the same value already exists'),
+  23505: ({ constraint }) =>
+    conflict(
+      'DUPLICATE',
+      UNIQUE_MESSAGES[constraint] ?? 'A record with the same value already exists',
+    ),
 };
 
 const BODY_ERRORS = {
@@ -30,7 +46,7 @@ const BODY_ERRORS = {
  */
 function fromZodError(err) {
   const fields = err.issues.map(({ path, message }) => ({ field: path.join('.'), message }));
-  return badRequest('VALIDATION_ERROR', 'Request validation failed', { fields });
+  return validationError(fields);
 }
 
 /**
@@ -50,7 +66,7 @@ function isBadHttpRequest(err) {
 export function toAppError(err) {
   if (err instanceof AppError) return err;
   if (err instanceof z.ZodError) return fromZodError(err);
-  if (Object.hasOwn(PG_ERRORS, err?.code)) return PG_ERRORS[err.code]();
+  if (Object.hasOwn(PG_ERRORS, err?.code)) return PG_ERRORS[err.code](err);
   if (Object.hasOwn(BODY_ERRORS, err?.type)) return BODY_ERRORS[err.type]();
   if (err instanceof Error && isBadHttpRequest(err)) {
     return new AppError(err.status, 'BAD_REQUEST', 'The request could not be read');
