@@ -94,3 +94,11 @@
 92. Files chosen in the form are uploaded when it is saved; on the page of an RFI they are uploaded at once.
 93. The package of a started form does not change with the package switcher.
 94. A parent that was partly approved is shown as "Split from", a rejected one as "New try of".
+95. The inspection queue shows the package of the switcher. "To schedule" lists every submitted RFI of it, because any engineer of the package may schedule; "Scheduled" and "To decide" only those assigned to the user.
+96. An RFI is overdue while it is submitted or scheduled and was submitted at least WAITING_HOURS (48) ago, as on the stuck list; the API says so. The waiting time in the queue is the time since the submit, also for RFIs to decide.
+97. The parts of "Scheduled" go by the IST day of the visit: before today "Overdue", today "Today", later "Upcoming".
+98. The site visit is entered in IST, whatever the time zone of the browser. The dialog suggests tomorrow 10:00 IST.
+99. Photos of an inspection are uploaded after the inspection is saved; if the upload fails, the inspection stays and the engineer is told.
+100. A change that came too late (409), one of an RFI assigned to someone else (403) and one of an RFI that is gone (404) close the dialog; the page shows the message and loads the RFI and the queue again. Other errors stay in the dialog.
+101. The handles of a partial approval move in steps of 10 m; typed chainages may be any metre.
+102. The preview of a partial approval numbers the new revisions after the highest revision of the RFI number, as the API does.

@@ -333,8 +333,9 @@ export async function get(user, id) {
  * @param {object} user req.user
  * @param {object} query see listQuerySchema
  */
-export async function list(user, query) {
-  const { rows, total } = await repo.list(db, query, await visiblePackageIds(user));
+export async function list(user, { assignedTo, ...query }) {
+  const filters = assignedTo === 'me' ? { ...query, engineerId: user.id } : query;
+  const { rows, total } = await repo.list(db, filters, await visiblePackageIds(user));
   return { items: rows.map(toDto), page: query.page, pageSize: query.pageSize, total };
 }
 

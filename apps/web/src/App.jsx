@@ -8,6 +8,7 @@ import Placeholder from './pages/Placeholder.jsx';
 import RfiDetailPage from './pages/rfis/detail/RfiDetailPage.jsx';
 import RfiEditPage from './pages/rfis/form/RfiEditPage.jsx';
 import RfiNewPage from './pages/rfis/form/RfiNewPage.jsx';
+import QueuePage from './pages/queue/QueuePage.jsx';
 import RfiListPage from './pages/rfis/list/RfiListPage.jsx';
 import { homePath, ROUTE_ROLES } from './routes.js';
 
@@ -17,7 +18,7 @@ const PAGES = {
   '/rfis/new': <RfiNewPage />,
   '/rfis/:id': <RfiDetailPage />,
   '/rfis/:id/edit': <RfiEditPage />,
-  '/queue': <Placeholder title="Inspection queue" />,
+  '/queue': <QueuePage />,
   '/dashboard': <Placeholder title="Dashboard" />,
   '/strip': <Placeholder title="Strip view" />,
   '/stuck': <Placeholder title="Stuck stretches" />,

@@ -170,6 +170,7 @@ describe('POST /rfis', () => {
       rejectReason: null,
       parentRfiId: null,
       actionNeeded: false,
+      overdue: false,
       version: 1,
     });
   });
@@ -586,6 +587,69 @@ describe('GET /rfis', () => {
       'GSB 5+000 DRAFT false',
       'WMM 0+000 DRAFT false',
     ]);
+  });
+
+  test('tells which RFIs wait too long for their inspection and can list them first', async () => {
+    clock.setNow(new Date(Date.UTC(2026, 0, 5)));
+    const scheduled = { status: 'SCHEDULED', assigned_engineer_id: engineer.id };
+    await makeRfi({ pkg: pkg1, from: '3+000', to: '4+000', ...scheduled, submitted_at: day(2) });
+    await makeRfi({ pkg: pkg1, from: '4+000', to: '5+000', ...scheduled, submitted_at: day(4) });
+    await makeRfi({
+      pkg: pkg1,
+      from: '5+000',
+      to: '6+000',
+      status: 'INSPECTED',
+      submitted_at: day(1),
+    });
+
+    const { body } = await list(engineer, { sort: 'overdue:desc' });
+
+    const show = (rfi) => `${rfi.layer.code} ${rfi.chFromLabel} ${rfi.status} ${rfi.overdue}`;
+    expect(body.items.map(show)).toEqual([
+      'GSB 3+000 SCHEDULED true',
+      'GSB 1+000 SUBMITTED true',
+      'GSB 0+000 APPROVED false',
+      'GSB 5+000 INSPECTED false',
+      'WMM 0+000 REJECTED false',
+      'GSB 4+000 SCHEDULED false',
+      'WMM 0+000 DRAFT false',
+    ]);
+  });
+
+  test('an RFI is overdue exactly WAITING_HOURS after its submit', async () => {
+    const rfi = await makeRfi({ pkg: pkg1, from: '3+000', to: '4+000', submitted_at: day(2) });
+    const overdueAt = async (date) => {
+      clock.setNow(date);
+      return (await call('get', `/${rfi.id}`, engineer)).body.overdue;
+    };
+    expect(await overdueAt(new Date(day(4).getTime() - 1))).toBe(false);
+    expect(await overdueAt(day(4))).toBe(true);
+  });
+
+  test('assignedTo=me keeps the RFIs of the engineer who asks', async () => {
+    const other = await makeUser({ name: 'Anita', role: 'ENGINEER' });
+    await assignUserToPackage(other, pkg1);
+    const assigned = { status: 'SCHEDULED', submitted_at: day(2) };
+    await makeRfi({
+      pkg: pkg1,
+      from: '3+000',
+      to: '4+000',
+      ...assigned,
+      assigned_engineer_id: engineer.id,
+    });
+    await makeRfi({
+      pkg: pkg1,
+      from: '4+000',
+      to: '5+000',
+      ...assigned,
+      assigned_engineer_id: other.id,
+    });
+
+    expect(labels(await list(engineer, { assignedTo: 'me' }))).toEqual(['GSB 3+000 SCHEDULED']);
+    expect(labels(await list(other, { assignedTo: 'me' }))).toEqual(['GSB 4+000 SCHEDULED']);
+    expect((await list(contractor1, { assignedTo: 'me' })).body.total).toBe(0);
+    const res = await list(engineer, { assignedTo: 'someone' });
+    expect(errorOf(res)).toEqual([400, 'VALIDATION_ERROR']);
   });
 
   test('uses pages of 20 by default', async () => {

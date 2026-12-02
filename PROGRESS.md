@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 19
+- **Current phase:** 20
 - **Last updated:** 2026-12-02
-- **Next step:** Phase 19 — Engineer screens and decisions
+- **Next step:** Phase 20 — PM dashboard + planned vs actual
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -45,7 +45,7 @@
 **Frontend**
 - [x] Phase 17 — Auth, layout, shared components
 - [x] Phase 18 — Contractor screens
-- [ ] Phase 19 — Engineer screens and decisions
+- [x] Phase 19 — Engineer screens and decisions
 - [ ] Phase 20 — PM dashboard + planned vs actual
 - [ ] Phase 21 — Strip view
 - [ ] Phase 22 — Stuck stretches, plan upload, admin, audit log
@@ -137,7 +137,7 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 | GET | /packages | all | visible packages with bounds and contractor | 16 |
 | GET | /packages/:id | all | one package | 16 |
 | GET | /engineers?packageId= | all | active engineers of a package | 16 |
-| GET | /rfis | all | list: packageId, layerCode, status, from, to, q, page, pageSize, sort; rows with `actionNeeded`, sort `action_needed:desc` puts them first | 10, 18 |
+| GET | /rfis | all | list: packageId, layerCode, status, from, to, q, page, pageSize, sort; assignedTo=me; rows with `actionNeeded` and `overdue`; sort `action_needed:desc` or `overdue:desc` puts them first | 10, 18, 19 |
 | GET | /rfis/:id | all | details, revisionChain, parent, allowedActions | 10, 12 |
 | GET | /rfis/:id/audit | all | history of one RFI, newest first | 10 |
 | POST | /rfis | CONTRACTOR | create a draft | 10 |
@@ -807,12 +807,40 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
   - `AttachmentsCard` with children shows them instead of its own upload.
   - Tests: `tests/helpers/rfis.js` (`makeRfi`, `makeDraft`, `answersFor`, `writesOf`, `bodyOf`, `makeFile`). Waiting is allowed 5 s per query and 20 s per test, for slow machines.
 
+### Phase 19 — Engineer screens and decisions
+
+- **Status:** done
+- **Date:** 2026-12-02
+- **Built:** the engineer's inspection queue, and dialogs to schedule, inspect, approve, reject and partly approve, shared by the queue and the RFI page. When another person changed the RFI first, the dialog closes and a friendly message says who did what and when.
+- **Screens:**
+  - `/queue` (ENGINEER), tabs with counts: "To schedule" (SUBMITTED of the package), "Scheduled" (SCHEDULED assigned to me; parts Overdue / Today / Upcoming by the IST day of the visit), "To decide" (INSPECTED assigned to me). Columns: RFI no, layer, chainage, contractor (company and person), submitted, waiting time, site visit (Scheduled only), and a button: Schedule / Inspect / Decide. Overdue rows have a red line on the left and an "Overdue" badge and come first. Tab and page are in the address (`?tab=scheduled&page=2`).
+  - `/rfis/:id`: the engineer buttons of `allowedActions` next to the contractor ones; "Assigned engineer", site visit, note and inspection notes in Details.
+- **Dialogs** (`src/components/rfi/`): ActionDialog (form, Cancel, submit with loading, errors of the API inside), ScheduleDialog (date and time in IST, default tomorrow 10:00, past times refused), InspectDialog (notes of at least 5 characters, photos uploaded after the inspection), ApproveDialog (summary, remarks), RejectDialog (reason of at least 5 characters), PartialApproveDialog (bar with two handles that snap to 10 m and move with the arrow keys, From and To inputs kept in sync, live preview "10+000 to 10+300 will be approved. 10+300 to 10+500 becomes R1 for the contractor.", submit disabled with the reason for a whole, reversed or outside selection), DecideDialog (the queue's "Decide": Approve, Partly approve or Reject). All send the version the user saw.
+- **Stale handling:** `useEngineerActions()` opens the dialogs and runs them. 409 (STALE_RFI and other conflicts), 403 (NOT_ASSIGNED) and 404 close the dialog, show the server message in an ErrorBanner (Refresh for STALE_RFI) and reload the RFI and the queue. Other errors stay in the dialog. After a success: toast, reload, and after a partial approval the new revisions as links.
+- **Components added:** chainage/RangeSelector; DataTable `rowClassName`; lib `istTime.js` (IST input text), `partial.js` (findPartProblem, describePartial).
+- **API endpoints added:** none. `GET /rfis` was extended: `assignedTo=me`, field `overdue` (SUBMITTED or SCHEDULED, submitted at least WAITING_HOURS ago; also in `GET /rfis/:id`) and sort `overdue:desc` (overdue first, then oldest submit).
+- **DB changes (migrations):** none
+- **Tests:** 327 web tests (52 new), 914 unit tests in all (API 136, web 327, shared 451) — `npm test`; 662 integration tests (3 new) — `npm run test:e2e`. Also in a `node:20` container. 30 deliberate mistakes (copy outside OneDrive): 28 caught, the other two led to new tests and are caught now. Walked through in a browser with Docker: schedule, inspect with a photo, partial approval by dragging, and two engineer1 sessions approving the same RFI 18 ms apart.
+- **How to verify manually:** with Docker and the seed data: as contractor1 create and submit WMM 10+000 to 10+500 on PKG-1. As engineer1, "Inspection queue" -> Schedule (tomorrow is suggested) -> tab "Scheduled" -> Inspect -> open the RFI -> Partly approve -> drag or type To 10+300 -> reason -> "Approve part": the page shows the link PKG-1/WMM/0001/R1 for 10+300 to 10+500. For two sessions use two browsers (or a normal and a private window) as engineer1, open PKG-1/EMB/0017 in both, open Approve in both, confirm in both: one gets "approved", the other "This RFI was already approved by Ravi Kumar at … Refresh to see the latest."
+- **Known UI issues:**
+  - The queue does not reload by itself; changes by others appear after an action, a reload or when the window gets the focus again.
+  - Closing a dialog by clicking beside it drops what was typed.
+  - On phones the queue table scrolls sideways inside its frame.
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - Any page can offer the engineer actions with `const actions = useEngineerActions()`: call `actions.open('approve', rfi)` and render `actions.dialog` and `actions.notices`.
+  - Queue lists come from `useQueries` with `rfiListQuery(query)` (exported from `api/hooks/useRfis.js`).
+  - A dialog's `onSubmit` returns the request, or nothing when the dialog shows a problem of its own.
+  - Tests: `tests/pages/engineerActions.test.jsx` and `queue.test.jsx`; jsdom has no PointerEvent, `tests/setup.js` adds a stand-in.
+  - Dev machine: run the integration tests with `TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1` (see Open issues).
+
 ---
 
 ## Open issues / TODO (running list)
 
 - Dev machine: a Windows Postgres service also listens on 5432. Docker starts without an error, but `localhost:5432` then reaches the Windows server. The containers are not affected. To reach our database from the host, set `DB_PORT=5434` and port 5434 in `DATABASE_URL` in `.env`.
-- Dev machine: the repo is inside OneDrive, which can lock files in `node_modules`. It also turns files into placeholders (reparse points), and then `docker compose up --build` fails with "failed to read dockerfile: invalid file request Dockerfile" (seen in Phase 18). Build from a clone outside OneDrive, or move the repo.
+- Dev machine: the repo is inside OneDrive, which can lock files in `node_modules`. It also turns files into placeholders (reparse points), and then `docker compose up --build` fails with "failed to read dockerfile: invalid file request Dockerfile" (seen in Phase 18). Build from a clone outside OneDrive, or move the repo. With Node 24 the placeholders are not listed as files either: Jest found 1 of 18 integration test files and the migrations could not be read (Phase 19). The `node:20` container and a copy outside OneDrive are fine.
+- Dev machine: Docker Desktop does not forward IPv6 at the moment: `localhost` (::1) to a published port hangs or resets, 127.0.0.1 works. The integration tests then fail with "Timeout acquiring a connection"; run them with `TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1`, and open the app at http://127.0.0.1:3000.
 - `npm audit`: 26 moderate findings, all in development packages (through `glob`, `minimatch` and `uuid` in Jest, nodemon and testcontainers). Production dependencies: 0.
 - Knex prints its own connection warnings as plain text next to the JSON logs (Phase 24).
 - The Docker health check writes one request log line every 10 s; leave `/health` out of the request log (Phase 24).
@@ -837,5 +865,5 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 - [x] GSB approved on 10+000–10+500 and 10+700–11+000 (seeded)
 - [x] WMM 10+000–11+000 refused with "GSB not approved on 10+500 to 10+700" (API level and UI with red part)
 - [x] WMM 10+000–10+500, partly approved 10+000–10+300 → WMM km done = 0.3 (API level; `npm run test:panel`)
-- [x] Approve one RFI from two browsers at once → one succeeds, other sees clear message (API level)
+- [x] Approve one RFI from two browsers at once → one succeeds, other sees clear message (API level and UI, two sessions)
 - [ ] Assigned variant works and is tested

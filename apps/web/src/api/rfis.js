@@ -24,3 +24,17 @@ export const deleteAttachment = (id) => apiFetch(`/attachments/${id}`, { method:
 
 /** Gets the content of an attachment as a Blob. */
 export const downloadAttachment = (id) => apiFetch(`/attachments/${id}/download`, { asBlob: true });
+
+/** Engineer actions; each sends the version the user saw and returns the changed RFI. */
+const act =
+  (action) =>
+  ({ id, ...body }) =>
+    apiFetch(`/rfis/${id}/${action}`, { method: 'POST', body });
+
+export const scheduleRfi = act('schedule');
+export const inspectRfi = act('inspect');
+export const approveRfi = act('approve');
+export const rejectRfi = act('reject');
+
+/** Approves a part; returns { approved, remainders }. */
+export const partialApproveRfi = act('partial-approve');

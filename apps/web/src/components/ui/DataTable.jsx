@@ -42,7 +42,7 @@ function HeaderCell({ column, sort, onSort }) {
 }
 
 /** Row; with onClick it can also be opened with the keyboard. */
-function Row({ row, columns, onClick }) {
+function Row({ row, columns, onClick, className }) {
   const handleKeyDown = (event) => {
     if (event.key === 'Enter' && event.target === event.currentTarget) onClick(row);
   };
@@ -52,7 +52,7 @@ function Row({ row, columns, onClick }) {
     onKeyDown: handleKeyDown,
   };
   return (
-    <tr className={clsx(onClick && 'cursor-pointer hover:bg-slate-50')} {...interaction}>
+    <tr className={clsx(onClick && 'cursor-pointer hover:bg-slate-50', className)} {...interaction}>
       {columns.map((column) => (
         <td key={column.key} className={clsx('px-4 py-3 text-sm', alignClass(column))}>
           {column.render ? column.render(row) : row[column.key]}
@@ -75,6 +75,7 @@ function Row({ row, columns, onClick }) {
  *   }>,
  *   rows: object[],
  *   rowKey?: (row: object) => string | number,
+ *   rowClassName?: (row: object) => string | undefined,
  *   sort?: { column: string, order: 'asc' | 'desc' },
  *   onSort?: (sort: { column: string, order: 'asc' | 'desc' }) => void,
  *   onRowClick?: (row: object) => void,
@@ -87,6 +88,7 @@ export default function DataTable({
   columns,
   rows,
   rowKey = (row) => row.id,
+  rowClassName,
   sort,
   onSort,
   onRowClick,
@@ -114,7 +116,13 @@ export default function DataTable({
             <SkeletonRows columns={columns.length} />
           ) : (
             rows.map((row) => (
-              <Row key={rowKey(row)} row={row} columns={columns} onClick={onRowClick} />
+              <Row
+                key={rowKey(row)}
+                row={row}
+                columns={columns}
+                onClick={onRowClick}
+                className={rowClassName?.(row)}
+              />
             ))
           )}
         </tbody>

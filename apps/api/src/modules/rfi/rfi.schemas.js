@@ -10,7 +10,7 @@ import {
 const MAX_TEXT_LENGTH = 2000;
 const MIN_REASON_LENGTH = 5;
 const SORT_PATTERN =
-  /^(submitted_at|created_at|updated_at|ch_from|rfi_no|status|action_needed):(asc|desc)$/;
+  /^(submitted_at|created_at|updated_at|ch_from|rfi_no|status|action_needed|overdue):(asc|desc)$/;
 
 export const RANGE_MESSAGE = 'must be after chFrom';
 
@@ -87,6 +87,7 @@ export const listQuerySchema = z
     from: chainageQuerySchema.optional(),
     to: chainageQuerySchema.optional(),
     q: z.string().trim().optional(),
+    assignedTo: z.literal('me').optional(),
     ...pageFields,
     sort: sortSchema,
   })

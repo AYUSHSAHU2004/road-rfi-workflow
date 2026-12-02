@@ -16,7 +16,7 @@ export default function DetailsCard({ rfi }) {
   const items = [
     ['Description', rfi.description],
     ['Submitted', rfi.submittedAt && formatDateTimeIST(rfi.submittedAt)],
-    ['Engineer', rfi.assignedEngineer?.name],
+    ['Assigned engineer', rfi.assignedEngineer?.name],
     ['Site visit', rfi.scheduledAt && formatDateTimeIST(rfi.scheduledAt)],
     ['Note for the visit', rfi.scheduleNote],
     ['Inspected', rfi.inspectedAt && formatDateTimeIST(rfi.inspectedAt)],

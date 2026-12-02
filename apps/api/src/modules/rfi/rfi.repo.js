@@ -1,5 +1,9 @@
 import { APPROVED_STATUSES, LIVE_STATUSES, RFI_STATUS } from '@rfi/shared';
+import { clock } from '../../common/clock.js';
 import { containing } from '../../common/sql.js';
+import { config } from '../../config.js';
+
+const HOUR_MS = 3_600_000;
 
 /** SQL of the number people see: PKG-1/GSB/0042, PKG-1/GSB/0042/R1 or DRAFT-7. */
 const DISPLAY_NO = `COALESCE(rfis.rfi_no, 'DRAFT-' || rfis.id)
@@ -8,6 +12,13 @@ const DISPLAY_NO = `COALESCE(rfis.rfi_no, 'DRAFT-' || rfis.id)
 /** SQL that tells whether a contractor must act: rejected, and no revision was made from it. */
 const ACTION_NEEDED = `(rfis.status = '${RFI_STATUS.REJECTED}'
   AND NOT EXISTS (SELECT 1 FROM rfis AS newer WHERE newer.parent_rfi_id = rfis.id))`;
+
+/** SQL that tells whether an RFI waits too long for its inspection; the binding is waitingSince(). */
+const OVERDUE = `(rfis.status IN ('${RFI_STATUS.SUBMITTED}', '${RFI_STATUS.SCHEDULED}')
+  AND rfis.submitted_at <= ?)`;
+
+/** Moment after which a submitted RFI is not overdue yet: now minus WAITING_HOURS. */
+const waitingSince = () => new Date(clock.now().getTime() - config.WAITING_HOURS * HOUR_MS);
 
 /** Query for RFIs with everything the mapper needs about packages, layers and people. */
 function rfisWithDetails(trx) {
@@ -28,12 +39,14 @@ function rfisWithDetails(trx) {
       'decider.name as decided_by_name',
       trx.raw(`${DISPLAY_NO} AS display_no`),
       trx.raw(`${ACTION_NEEDED} AS action_needed`),
+      trx.raw(`${OVERDUE} AS overdue`, [waitingSince()]),
     );
 }
 
 /** Adds the list filters; `from` and `to` keep every RFI that shares a metre with the window. */
-function applyFilters(query, { packageId, layerCode, status, from, to, q }) {
+function applyFilters(query, { packageId, layerCode, status, from, to, q, engineerId }) {
   if (packageId !== undefined) query.where('rfis.package_id', packageId);
+  if (engineerId !== undefined) query.where('rfis.assigned_engineer_id', engineerId);
   if (layerCode !== undefined) query.where('layers.code', layerCode);
   if (status !== undefined) query.whereIn('rfis.status', status);
   if (from !== undefined) query.where('rfis.ch_to', '>', from);
@@ -183,9 +196,16 @@ export function findLiveOverlaps(trx, { excludeId, ...stretch }) {
     .orderBy('rfis.ch_from');
 }
 
-/** Columns to order by. RFIs that need action come with the newest submission first. */
+/**
+ * Columns to order by. RFIs that need action come with the newest submission first, overdue ones
+ * with the oldest first.
+ */
 function toOrder({ column, order }) {
   const newestFirst = { column: 'rfis.id', order: 'desc' };
+  if (column === 'overdue') {
+    const oldestFirst = { column: 'rfis.submitted_at', order: 'asc', nulls: 'last' };
+    return [{ column: 'overdue', order }, oldestFirst, { column: 'rfis.id', order: 'asc' }];
+  }
   if (column === 'action_needed') {
     const bySubmission = { column: 'rfis.submitted_at', order: 'desc', nulls: 'last' };
     return [{ column: 'action_needed', order }, bySubmission, newestFirst];

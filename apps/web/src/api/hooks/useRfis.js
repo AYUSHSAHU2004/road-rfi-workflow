@@ -17,6 +17,12 @@ function toSearch(query) {
   return new URLSearchParams(given).toString();
 }
 
+/** Query of one page of RFIs, for useQuery and useQueries. */
+export const rfiListQuery = (query) => ({
+  queryKey: rfiKeys.list(query),
+  queryFn: () => apiFetch(`/rfis?${toSearch(query)}`),
+});
+
 /**
  * One page of RFIs. What was shown stays visible while the next page of the package loads.
  * @param {object} query fields of GET /rfis
@@ -24,8 +30,7 @@ function toSearch(query) {
  */
 export function useRfiList(query, { enabled = true } = {}) {
   return useQuery({
-    queryKey: rfiKeys.list(query),
-    queryFn: () => apiFetch(`/rfis?${toSearch(query)}`),
+    ...rfiListQuery(query),
     placeholderData: (shown, shownQuery) =>
       shownQuery?.queryKey.at(-1).packageId === query.packageId ? shown : undefined,
     enabled,

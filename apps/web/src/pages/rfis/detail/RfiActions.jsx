@@ -6,6 +6,10 @@ import { deleteDraft, resubmitRfi, submitRfi } from '../../../api/rfis.js';
 import Button from '../../../components/ui/Button.jsx';
 import ButtonLink from '../../../components/ui/ButtonLink.jsx';
 import ConfirmDialog from '../../../components/ui/ConfirmDialog.jsx';
+import {
+  ENGINEER_ACTIONS,
+  useEngineerActions,
+} from '../../../components/rfi/useEngineerActions.jsx';
 import ErrorBanner from '../../../components/ui/ErrorBanner.jsx';
 import { useToast } from '../../../components/ui/ToastContext.js';
 import { isStretchError } from '../form/formErrors.js';
@@ -97,7 +101,7 @@ function ResubmitButton({ rfi, onError }) {
   );
 }
 
-/** Buttons by action of the API, in the order they are shown. */
+/** Contractor buttons by action of the API, in the order they are shown. */
 const ACTIONS = {
   submit: SubmitButton,
   resubmit: ResubmitButton,
@@ -115,7 +119,10 @@ const ACTIONS = {
  */
 export default function RfiActions({ rfi, onRefresh }) {
   const [error, setError] = useState(null);
-  const actions = Object.keys(ACTIONS).filter((action) => rfi.allowedActions.includes(action));
+  const engineer = useEngineerActions();
+  const isAllowed = (action) => rfi.allowedActions.includes(action);
+  const actions = Object.keys(ACTIONS).filter(isAllowed);
+  const engineerActions = Object.keys(ENGINEER_ACTIONS).filter(isAllowed);
   const range = { from: rfi.chFrom, to: rfi.chTo };
 
   const handleRefresh = () => {
@@ -125,14 +132,24 @@ export default function RfiActions({ rfi, onRefresh }) {
 
   return (
     <div className="mb-6 space-y-4 empty:hidden">
-      {actions.length > 0 && (
+      {actions.length + engineerActions.length > 0 && (
         <div role="group" aria-label="Actions" className="flex flex-wrap gap-3">
           {actions.map((action) => {
             const Action = ACTIONS[action];
             return <Action key={action} rfi={rfi} onError={setError} />;
           })}
+          {engineerActions.map((action) => {
+            const { label, variant } = ENGINEER_ACTIONS[action];
+            return (
+              <Button key={action} variant={variant} onClick={() => engineer.open(action, rfi)}>
+                {label}
+              </Button>
+            );
+          })}
         </div>
       )}
+      {engineer.notices}
+      {engineer.dialog}
       {isStretchError(error) ? (
         <StretchRefusal error={error} range={range} />
       ) : (
