@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { rejectRfi } from '../../api/rfis.js';
-import ActionDialog from './ActionDialog.jsx';
+import FormDialog from '../ui/FormDialog.jsx';
 import TextField, { checkRequiredText } from './TextField.jsx';
 
 /**
@@ -21,7 +21,7 @@ export default function RejectDialog({ rfi, onClose, onRun }) {
   };
 
   return (
-    <ActionDialog
+    <FormDialog
       title={`Reject ${rfi.displayNo}`}
       submitLabel="Reject"
       variant="danger"
@@ -36,6 +36,6 @@ export default function RejectDialog({ rfi, onClose, onRun }) {
         onChange={setReason}
         error={isChecked ? checkRequiredText(reason) : undefined}
       />
-    </ActionDialog>
+    </FormDialog>
   );
 }

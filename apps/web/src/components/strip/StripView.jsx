@@ -11,6 +11,7 @@ import {
   windowAt,
   ZOOM_LEVELS,
 } from './stripScale.js';
+import { zoomTo } from './stripFocus.js';
 import { STRIP_STATUSES, styleOf } from './stripStatus.js';
 import StripSvg, {
   AXIS_HEIGHT,
@@ -87,15 +88,21 @@ function Legend({ layers, window }) {
  *   layers: Array<{ layer: { code: string, seq: number }, segments: object[] }>,
  *   bounds: { from: number, to: number },
  *   highlight?: string | null,
+ *   focus?: { layer: string, from: number, to: number } | null,
  *   onSelect: (layerCode: string, segment: object) => void,
- * }} props layers as GET /packages/:id/strip gives them, in build order; bounds of the package
+ * }} props layers as GET /packages/:id/strip gives them, in build order; bounds of the package.
+ *   focus starts at the closest zoom that shows that stretch, framed; give the view a new key to
+ *   focus another one
  */
-export default function StripView({ layers, bounds, highlight = null, onSelect }) {
+export default function StripView({ layers, bounds, highlight = null, focus = null, onSelect }) {
   const scrollerRef = useRef(null);
   const tooltipRef = useRef(null);
   const viewportWidth = useWidth(scrollerRef);
-  const [zoom, setZoom] = useState(ZOOM_LEVELS[0]);
-  const [start, setStart] = useState(bounds.from);
+  const [initial] = useState(() =>
+    focus ? zoomTo(focus, bounds) : { zoom: ZOOM_LEVELS[0], start: bounds.from },
+  );
+  const [zoom, setZoom] = useState(initial.zoom);
+  const [start, setStart] = useState(initial.start);
 
   const rows = useMemo(() => [...layers].sort((a, b) => b.layer.seq - a.layer.seq), [layers]);
   const width = contentWidth(zoom, bounds, viewportWidth);
@@ -198,6 +205,7 @@ export default function StripView({ layers, bounds, highlight = null, onSelect }
             ticks={ticks}
             every={every}
             highlight={highlight}
+            focus={focus}
             interactive
           />
         </div>

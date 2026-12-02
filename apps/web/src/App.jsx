@@ -6,19 +6,24 @@ import AppLayout from './components/layout/AppLayout.jsx';
 import Spinner from './components/ui/Spinner.jsx';
 import Login from './pages/login/Login.jsx';
 import NotFound from './pages/NotFound.jsx';
-import Placeholder from './pages/Placeholder.jsx';
+import AuditPage from './pages/admin/audit/AuditPage.jsx';
+import LayersAdminPage from './pages/admin/LayersAdminPage.jsx';
+import PackagesAdminPage from './pages/admin/PackagesAdminPage.jsx';
+import UsersPage from './pages/admin/users/UsersPage.jsx';
+import PlansPage from './pages/plans/PlansPage.jsx';
 import RfiDetailPage from './pages/rfis/detail/RfiDetailPage.jsx';
 import RfiEditPage from './pages/rfis/form/RfiEditPage.jsx';
 import RfiNewPage from './pages/rfis/form/RfiNewPage.jsx';
 import QueuePage from './pages/queue/QueuePage.jsx';
 import StripPage from './pages/strip/StripPage.jsx';
+import StuckPage from './pages/stuck/StuckPage.jsx';
 import RfiListPage from './pages/rfis/list/RfiListPage.jsx';
 import { homePath, ROUTE_ROLES } from './routes.js';
 
 // Loaded when first opened, because the charts are large.
 const DashboardPage = lazy(() => import('./pages/dashboard/DashboardPage.jsx'));
 
-/** Pages by path. Placeholders are replaced as their phases are built. */
+/** Pages by path. */
 const PAGES = {
   '/rfis': <RfiListPage />,
   '/rfis/new': <RfiNewPage />,
@@ -27,12 +32,12 @@ const PAGES = {
   '/queue': <QueuePage />,
   '/dashboard': <DashboardPage />,
   '/strip': <StripPage />,
-  '/stuck': <Placeholder title="Stuck stretches" />,
-  '/plans': <Placeholder title="Monthly plan" />,
-  '/admin/users': <Placeholder title="Users" />,
-  '/admin/packages': <Placeholder title="Packages" />,
-  '/admin/layers': <Placeholder title="Layers" />,
-  '/admin/audit': <Placeholder title="Audit log" />,
+  '/stuck': <StuckPage />,
+  '/plans': <PlansPage />,
+  '/admin/users': <UsersPage />,
+  '/admin/packages': <PackagesAdminPage />,
+  '/admin/layers': <LayersAdminPage />,
+  '/admin/audit': <AuditPage />,
 };
 
 /** Sends users to the first page of their role. */

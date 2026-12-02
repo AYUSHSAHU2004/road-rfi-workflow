@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 22
+- **Current phase:** 23
 - **Last updated:** 2026-12-02
-- **Next step:** Phase 22 — Stuck stretches, plan upload, admin, audit log
+- **Next step:** Phase 23 — Assigned variant (frontend feature complete; the variant is still to be filled in above)
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -48,7 +48,7 @@
 - [x] Phase 19 — Engineer screens and decisions
 - [x] Phase 20 — PM dashboard + planned vs actual
 - [x] Phase 21 — Strip view
-- [ ] Phase 22 — Stuck stretches, plan upload, admin, audit log
+- [x] Phase 22 — Stuck stretches, plan upload, admin, audit log
 
 **Variant + finish**
 - [ ] Phase 23 — Assigned variant
@@ -892,6 +892,37 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 - **Notes for next chat:**
   - jsdom does not scroll or measure: StripView uses 960 px when the width is unknown, and tests set `scrollLeft` by hand. A bug only seen in the browser (scrolling gave fractional metres and crashed `formatChainage`) is now covered by a test.
   - `App.test.jsx` and `dashboard.test.jsx` load the dashboard in `beforeAll`, because the split-off code with Recharts takes longer than a test waits during a full parallel run.
+
+### Phase 22 — Stuck stretches, plan upload, admin, audit log
+
+- **Status:** done
+- **Date:** 2026-12-02
+- **Built:** the remaining management and admin screens. **Frontend feature complete:** every endpoint of the API reference has a UI.
+- **Screens:**
+  - `/stuck` (ENGINEER, PM, ADMIN): the rules used as subtitle (from `idleDays` and `waitingHours` of the API). "Idle stretches (n)": layer → next layer, stretch, length, approved on (IST), days idle (red over 60, amber over 30, with the number as text); a row opens `/strip?pkg=PKG-1&focus=GSB:0+000-3+000`. "Waiting for inspection over 48 h (n)": RFI number as link, layer, stretch, status, engineer, hours. "Export CSV" for each table (`PKG-1-idle.csv`, `PKG-1-waiting.csv`, made in the browser).
+  - Strip focus: `StripView` takes `focus = { layer, from, to }` (`stripFocus.js`: `readFocus`, `focusParam`, `zoomTo`): it starts at the closest zoom that shows the whole stretch, with the stretch in the middle of the window, and frames it with a dashed line.
+  - `/plans` (PM, ADMIN): upload card (drop or choose a CSV, "Download template" with the header and one row per layer for the chosen month, a preview of the rows with their line numbers; on PLAN_INVALID the bad lines are marked with the messages of the API and nothing is saved; on success "x inserted, y updated, z unchanged"). Edit card: a month, the planned km of each layer, Save sends the filled rows as JSON to the same endpoint; errors appear at their layer. Empty inputs are left out, because the API never deletes plan values.
+  - `/admin/users`: filters (search, role, company, active); table with "You" for the admin, packages ("by company" for contractors), an active switch (not for the admin's own row), Edit / Packages / Reset password. Create user and reset password show the temporary password once, with Copy. Edit sends only changed fields; role and active are disabled for the own account; companies offered fit the role.
+  - `/admin/packages`: table and create/edit dialog (code, name, contractor, bounds as ChainageInputs); edits send only changed fields; the API's 409s (RFIS_OUTSIDE, PACKAGE_HAS_RFIS) are shown in the dialog.
+  - `/admin/layers`: order, code, name with Rename in place. Curing hours only when `src/variant.js` says variant A (`SHOW_CURING_HOURS`).
+  - `/admin/audit`: filters (record, record id, actor, action, IST from/to), 25 per page; time IST, actor (or System), record (RFIs link to `/rfis/:id`), action, field, old → new (statuses as chips, other values as compact JSON with the whole value as tooltip). Danger zone with the demo reset when the build has `VITE_DEMO_MODE=true`: the button stays disabled until RESET is typed.
+- **Shared parts:** `components/ui/FormDialog.jsx` (moved from `components/rfi/ActionDialog.jsx`, used by the RFI and admin dialogs), `lib/csv.js` (`toCsv`, `downloadCsv`), `lib/planCsv.js` (preview parser and template), `lib/files.js` `readText` (jsdom files have no `text()`), `api/hooks/{useAdmin,usePlans,useStuck}.js`. The placeholder page is gone.
+- **API endpoints added:** none. **DB changes:** none.
+- **Tests:** 448 web tests (43 new), 1035 unit tests in all (API 136, web 448, shared 451) — `npm test`; 668 integration tests unchanged — `npm run test:e2e`. In a `node:20` container lint, all tests (unit 1034, integration 668) and the build passed; the last small changes (one test, the colour code of days idle, a removed dead line) came after it, and Docker Desktop was stopped then, so they ran only locally. Under heavy load (lint, Prettier and Docker at once) App.test and dashboard.test once failed to load: their 60 s preload of the dashboard timed out; alone and in a quiet full run they pass. 30 deliberate mistakes (copy outside OneDrive): 26 caught, 2 could not be applied (the lines had been reformatted); the other 2 led to changes: the byte order mark handling of the plan preview was dead code (trimming already removes it) and is gone, and the colours of days idle are now one either/or choice with a test of 30, 31, 60 and 61 days; both boundaries are caught now.
+- **How to verify manually** (done with Docker on 2026-12-02):
+  1. pm@demo.com, `/stuck` of PKG-1: idle SG 5+000 to 6+000 (40 days) and GSB 0+000 to 3+000 (35 days); waiting PKG-1/GSB/0012 (120 h), /0013, EMB/0016. Clicking the GSB row opens the strip at 5 km, GSB 0+000 to 3+000 framed.
+  2. `/plans`: a CSV with layer XYZ on line 3 shows "layer 'XYZ' does not exist" on that line and saves nothing (checked with GET /plans); the fixed file says "0 inserted, 3 updated, 0 unchanged".
+  3. admin@demo.com (in a second browser): New user (Engineer, client company) shows the temporary password once; Packages: PKG-1; the new user logs in with it in the other browser and sees only PKG-1.
+  4. `/admin/audit` lists the plan updates by the PM, the user CREATE, the package UPDATE, RESET_PASSWORD and both LOGINs.
+- **Known UI issues:**
+  - Admin and audit filters are not kept in the address.
+  - The user search asks the API at every key press.
+  - A plan value cannot be deleted from the UI (the API has no delete); set it to 0 instead.
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - Phase 23: set `VARIANT` in `apps/web/src/variant.js`; the strip style map (`components/strip/stripStatus.js`) takes new statuses.
+  - Admin lists come from `useAdminList(path, query)` and changes go through `useAdminMutation`, which reloads the admin lists and the lookups (packages, layers, me).
+  - Tests that log in as admin use `makeUser('ADMIN')` (id 7), so the admin's own row is user 7.
 
 ---
 

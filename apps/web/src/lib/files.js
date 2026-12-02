@@ -58,3 +58,13 @@ export function saveFile(blob, name) {
   link.remove();
   URL.revokeObjectURL(url);
 }
+
+/** Reads a file as text. */
+export function readText(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(file);
+  });
+}

@@ -4,7 +4,7 @@ import { formatDateTimeIST } from '../../lib/format.js';
 import { fromIstInput, toIstInput, tomorrowAtIST } from '../../lib/istTime.js';
 import Field from '../ui/Field.jsx';
 import { Input } from '../ui/inputs.jsx';
-import ActionDialog from './ActionDialog.jsx';
+import FormDialog from '../ui/FormDialog.jsx';
 import TextField from './TextField.jsx';
 
 const DEFAULT_HOUR = 10;
@@ -37,7 +37,7 @@ export default function ScheduleDialog({ rfi, onClose, onRun }) {
   };
 
   return (
-    <ActionDialog
+    <FormDialog
       title={`Schedule ${rfi.displayNo}`}
       submitLabel="Schedule"
       onSubmit={handleSubmit}
@@ -55,6 +55,6 @@ export default function ScheduleDialog({ rfi, onClose, onRun }) {
         )}
       </Field>
       <TextField label="Note for the contractor" value={note} onChange={setNote} />
-    </ActionDialog>
+    </FormDialog>
   );
 }

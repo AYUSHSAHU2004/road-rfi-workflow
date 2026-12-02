@@ -70,8 +70,10 @@ function Axis({ scale, ticks, every, left, width }) {
  *   highlight?: string | null,
  *   labelWidth?: number,
  *   interactive?: boolean,
+ *   focus?: { layer: string, from: number, to: number } | null,
  * }} props every: label every n-th tick. labelWidth > 0 draws the layer codes on the left.
- *   interactive makes segments focusable buttons; they carry data-row and data-segment.
+ *   interactive makes segments focusable buttons; they carry data-row and data-segment. focus draws
+ *   a frame around one stretch of one layer.
  */
 function StripSvg({
   rows,
@@ -82,7 +84,9 @@ function StripSvg({
   highlight = null,
   labelWidth = 0,
   interactive = false,
+  focus = null,
 }) {
+  const focusRow = focus ? rows.findIndex(({ layer }) => layer.code === focus.layer) : -1;
   const height = stripHeight(rows.length);
   return (
     <svg
@@ -136,6 +140,20 @@ function StripSvg({
           })}
         </g>
       ))}
+      {focusRow >= 0 && (
+        <rect
+          data-focus={focus.layer}
+          x={labelWidth + scale(focus.from)}
+          y={rowTop(focusRow) - 3}
+          width={scale(focus.to) - scale(focus.from)}
+          height={ROW_HEIGHT + 6}
+          fill="none"
+          stroke="#0f172a"
+          strokeWidth={2.5}
+          strokeDasharray="6 3"
+          pointerEvents="none"
+        />
+      )}
     </svg>
   );
 }

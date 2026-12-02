@@ -3,7 +3,7 @@ import { inspectRfi, uploadFiles } from '../../api/rfis.js';
 import { findFileErrors } from '../../lib/files.js';
 import FilePicker from '../files/FilePicker.jsx';
 import { useToast } from '../ui/ToastContext.js';
-import ActionDialog from './ActionDialog.jsx';
+import FormDialog from '../ui/FormDialog.jsx';
 import TextField, { checkRequiredText } from './TextField.jsx';
 
 /**
@@ -36,7 +36,7 @@ export default function InspectDialog({ rfi, onClose, onRun }) {
   };
 
   return (
-    <ActionDialog
+    <FormDialog
       title={`Inspect ${rfi.displayNo}`}
       submitLabel="Save inspection"
       disabled={findFileErrors(files).length > 0}
@@ -51,6 +51,6 @@ export default function InspectDialog({ rfi, onClose, onRun }) {
         error={isChecked ? checkRequiredText(notes) : undefined}
       />
       <FilePicker files={files} onChange={setFiles} />
-    </ActionDialog>
+    </FormDialog>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { approveRfi } from '../../api/rfis.js';
-import ActionDialog from './ActionDialog.jsx';
+import FormDialog from '../ui/FormDialog.jsx';
 import RfiSummary from './RfiSummary.jsx';
 import TextField from './TextField.jsx';
 
@@ -17,7 +17,7 @@ export default function ApproveDialog({ rfi, onClose, onRun }) {
     );
 
   return (
-    <ActionDialog
+    <FormDialog
       title={`Approve ${rfi.displayNo}`}
       submitLabel="Approve"
       onSubmit={handleSubmit}
@@ -28,6 +28,6 @@ export default function ApproveDialog({ rfi, onClose, onRun }) {
         The whole stretch counts as done for {rfi.layer.code} from now on.
       </p>
       <TextField label="Remarks" value={remarks} onChange={setRemarks} />
-    </ActionDialog>
+    </FormDialog>
   );
 }

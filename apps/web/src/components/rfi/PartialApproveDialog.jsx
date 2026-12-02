@@ -7,7 +7,7 @@ import ChainageRangeInput from '../chainage/ChainageRangeInput.jsx';
 import RangeSelector from '../chainage/RangeSelector.jsx';
 import Alert from '../ui/Alert.jsx';
 import Spinner from '../ui/Spinner.jsx';
-import ActionDialog from './ActionDialog.jsx';
+import FormDialog from '../ui/FormDialog.jsx';
 import TextField, { checkRequiredText } from './TextField.jsx';
 
 const STEP_M = 10;
@@ -50,7 +50,7 @@ export default function PartialApproveDialog({ rfi, onClose, onRun }) {
   };
 
   return (
-    <ActionDialog
+    <FormDialog
       title={`Partly approve ${rfi.displayNo}`}
       submitLabel="Approve part"
       disabled={problem !== null}
@@ -80,6 +80,6 @@ export default function PartialApproveDialog({ rfi, onClose, onRun }) {
         onChange={setReason}
         error={isChecked ? checkRequiredText(reason) : undefined}
       />
-    </ActionDialog>
+    </FormDialog>
   );
 }

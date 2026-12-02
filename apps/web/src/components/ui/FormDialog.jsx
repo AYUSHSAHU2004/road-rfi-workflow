@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
-import Alert from '../ui/Alert.jsx';
-import Button from '../ui/Button.jsx';
-import Modal from '../ui/Modal.jsx';
+import Alert from './Alert.jsx';
+import Button from './Button.jsx';
+import Modal from './Modal.jsx';
 
 /** Message of an error of the API, with the fields it names. */
 function DialogError({ error }) {
@@ -26,7 +26,7 @@ function DialogError({ error }) {
 }
 
 /**
- * Dialog with a form for one action on an RFI. onSubmit returns the request, or nothing when
+ * Dialog with a form, for example one action on an RFI or an admin change. onSubmit returns the request, or nothing when
  * the dialog shows a problem of its own; errors of the request are shown inside.
  * @param {{
  *   title: string,
@@ -38,7 +38,7 @@ function DialogError({ error }) {
  *   children: import('react').ReactNode,
  * }} props
  */
-export default function ActionDialog({
+export default function FormDialog({
   title,
   submitLabel,
   variant = 'primary',

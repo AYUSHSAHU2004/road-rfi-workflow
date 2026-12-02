@@ -110,3 +110,10 @@
 108. "Raise RFI here" is offered only where the layer below is approved, one button per approved part, and only to contractors; the bottom layer can start anywhere. The API checks it again on submit.
 109. The PNG export always shows the whole package, whatever the zoom, with the highlight left out.
 110. The strip view shows the package of the switcher, for all roles.
+111. Days idle are amber after 30 and red after 60 days; the API decides what is idle (STUCK_IDLE_DAYS).
+112. Clicking an idle stretch opens the strip at the closest zoom that shows it, framed; the address carries it as ?focus=GSB:0+000-3+000.
+113. The plan edit grid sends only the layers with a value; an empty input does not delete a stored value, because the API never deletes plan values.
+114. Admins see the deactivate switch for everyone but themselves, and cannot change their own role, as the API requires.
+115. A temporary password is shown once in a dialog; it is not kept in the browser.
+116. The demo reset is offered only in builds with VITE_DEMO_MODE=true and only after typing RESET; the API also requires DEMO_MODE and the word.
+117. Curing hours of the layers are shown only in variant A (src/variant.js).

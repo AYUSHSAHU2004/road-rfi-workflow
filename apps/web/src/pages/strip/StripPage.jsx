@@ -1,8 +1,10 @@
 import { ROLES, toDateIST } from '@rfi/shared';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useStrip } from '../../api/hooks/useStrip.js';
 import { useAuth } from '../../auth/AuthContext.js';
 import SegmentPanel from '../../components/strip/SegmentPanel.jsx';
+import { readFocus } from '../../components/strip/stripFocus.js';
 import { STRIP_STATUSES, styleOf } from '../../components/strip/stripStatus.js';
 import StripView from '../../components/strip/StripView.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -62,6 +64,9 @@ export default function StripPage() {
   const strip = useStrip(pkg?.id);
   const [highlight, setHighlight] = useState('');
   const [chosen, setChosen] = useState(null);
+  const [params] = useSearchParams();
+  const focusText = params.get('focus');
+  const focus = useMemo(() => readFocus(focusText), [focusText]);
 
   const bounds = useMemo(() => pkg && { from: pkg.startCh, to: pkg.endCh }, [pkg]);
   const layers = strip.data?.layers;
@@ -95,6 +100,8 @@ export default function StripPage() {
       <ErrorBanner error={strip.error} />
       {layers ? (
         <StripView
+          key={focusText ?? ''}
+          focus={focus}
           layers={layers}
           bounds={bounds}
           highlight={highlight || null}
