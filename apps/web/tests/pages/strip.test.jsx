@@ -132,7 +132,10 @@ describe('export', () => {
     const fills = new Set(
       [...svg.querySelectorAll('rect[data-status]')].map((r) => r.getAttribute('fill')),
     );
-    expect(fills).toEqual(new Set(Object.values(STRIP_STYLES).map(({ fill }) => fill)));
+    const shown = STRIP_LAYERS.flatMap(({ segments }) => segments.map(({ status }) => status));
+    expect(fills).toEqual(new Set(shown.map((status) => STRIP_STYLES[status].fill)));
+    // The hatch of AT_RISK travels with the picture.
+    expect(svg.querySelector('pattern#strip-at-risk')).not.toBeNull();
     expect(svg.querySelector('[tabindex]')).toBeNull();
   });
 

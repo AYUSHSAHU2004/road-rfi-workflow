@@ -1,5 +1,5 @@
 /** Errors that the form explains in its own way, under the chainage. */
-const STRETCH_CODES = ['LAYER_NOT_READY', 'OVERLAP'];
+const STRETCH_CODES = ['LAYER_NOT_READY', 'OVERLAP', 'RFI_TOO_SHORT'];
 
 /** True for a refusal that is about the stretch. */
 export const isStretchError = (error) => STRETCH_CODES.includes(error?.code);

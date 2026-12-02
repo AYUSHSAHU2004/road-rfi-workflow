@@ -7,6 +7,8 @@ export const RFI_STATUS = Object.freeze({
   APPROVED: 'APPROVED',
   REJECTED: 'REJECTED',
   PARTLY_APPROVED: 'PARTLY_APPROVED',
+  /** Variant B: an approval taken back after a failed lab test. Not live, not progress. */
+  REVOKED: 'REVOKED',
 });
 
 /** Statuses that occupy a range: two live RFIs of the same package + layer never overlap. */
@@ -23,8 +25,12 @@ export const APPROVED_STATUSES = Object.freeze([RFI_STATUS.APPROVED, RFI_STATUS.
 
 /** How a stretch of one layer shows in the strip view. */
 export const STRIP_STATUS = Object.freeze({
+  /** Variant B: work on top of a revoked approval. */
+  AT_RISK: 'AT_RISK',
   APPROVED: 'APPROVED',
   UNDER_INSPECTION: 'UNDER_INSPECTION',
+  /** Variant B: an approval that was taken back. */
+  REVOKED: 'REVOKED',
   REJECTED: 'REJECTED',
   NOT_STARTED: 'NOT_STARTED',
 });

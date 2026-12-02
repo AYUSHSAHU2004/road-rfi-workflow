@@ -61,7 +61,7 @@ export async function plannedVsActual(trx, { packageId, asOn }) {
   const decidedBy = today === currentDay ? now : new Date(endOfDayIST(today).getTime() - 1);
   const layers = await listLayers(trx);
   const plans = await listPlansOfPackage(trx, packageId);
-  const approvals = await findApprovedRanges(trx, { packageId, decidedBy });
+  const approvals = await findApprovedRanges(trx, { packageId, decidedBy, asOf: decidedBy });
 
   const months = listChartMonths({
     planMonths: plans.map((plan) => monthOf(plan.month)),

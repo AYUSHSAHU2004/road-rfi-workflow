@@ -32,6 +32,7 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
       STUCK_IDLE_DAYS: ${STUCK_IDLE_DAYS:-30}
       WAITING_HOURS: ${WAITING_HOURS:-48}
+      MIN_RFI_LENGTH_M: ${MIN_RFI_LENGTH_M:-100}
       DEMO_MODE: ${DEMO_MODE:-true}
       # Compose serves plain http, where some browsers drop secure cookies. Set to true behind https.
       COOKIE_SECURE: ${COOKIE_SECURE:-false}

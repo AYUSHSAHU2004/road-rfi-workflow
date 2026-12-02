@@ -1,3 +1,4 @@
+import AtRiskBadge from '../../../components/ui/AtRiskBadge.jsx';
 import Badge from '../../../components/ui/Badge.jsx';
 import LayerBadge from '../../../components/ui/LayerBadge.jsx';
 import StatusChip from '../../../components/ui/StatusChip.jsx';
@@ -16,6 +17,7 @@ export const RFI_COLUMNS = [
       <span className="flex flex-wrap items-center gap-2 whitespace-nowrap font-bold">
         {rfi.displayNo}
         {rfi.actionNeeded && <Badge tone="danger">Action needed</Badge>}
+        <AtRiskBadge rfi={rfi} />
       </span>
     ),
   },

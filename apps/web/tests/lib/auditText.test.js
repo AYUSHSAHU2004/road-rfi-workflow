@@ -55,6 +55,24 @@ test.each([
   ['deleted the RFI', { action: 'DELETE' }],
   ['created this revision', { action: 'RESUBMIT', newValue: 'x' }],
   ['split this part off', { action: 'SPLIT_REMAINDER' }],
+  [
+    'revoked 10+100 – 10+300; still approved: 10+000 – 10+100 (R1), 10+300 – 10+500 (R2)',
+    {
+      action: 'REVOKE_SPLIT',
+      newValue: {
+        revoked: { chFrom: '10+100', chTo: '10+300' },
+        kept: [
+          { id: 2, revision: 1, chFrom: '10+000', chTo: '10+100' },
+          { id: 3, revision: 2, chFrom: '10+300', chTo: '10+500' },
+        ],
+      },
+    },
+  ],
+  [
+    'marked it at risk: GSB approval revoked on 10+000 to 10+500 (lab test L-1)',
+    { action: 'FLAG_AT_RISK', newValue: 'GSB approval revoked on 10+000 to 10+500 (lab test L-1)' },
+  ],
+  ['cleared the risk: the layers below are approved again', { action: 'CLEAR_AT_RISK' }],
   ['SOMETHING_NEW', { action: 'SOMETHING_NEW' }],
 ])('says "%s"', (text, entry) => {
   expect(describeEntry(entry)).toEqual({ text });

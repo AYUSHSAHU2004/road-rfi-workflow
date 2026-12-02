@@ -97,6 +97,19 @@ function StripSvg({
       role="group"
       aria-label="Strip"
     >
+      <defs>
+        {/* Variant B: the hatch of AT_RISK work (see stripStatus.js). */}
+        <pattern
+          id="strip-at-risk"
+          width="8"
+          height="8"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <rect width="8" height="8" fill="#fde68a" />
+          <rect width="4" height="8" fill="#dc2626" />
+        </pattern>
+      </defs>
       <Axis scale={scale} ticks={ticks} every={every} left={labelWidth} width={width} />
       {rows.map(({ layer, segments }, r) => (
         <g key={layer.code} data-layer={layer.code}>
@@ -126,8 +139,9 @@ function StripSvg({
                 height={ROW_HEIGHT}
                 fill={styleOf(segment.status).fill}
                 fillOpacity={highlight && highlight !== segment.status ? FADED : 1}
-                stroke="#ffffff"
+                stroke={styleOf(segment.status).stroke ?? '#ffffff'}
                 strokeWidth={1}
+                strokeDasharray={styleOf(segment.status).dash}
                 {...(interactive && {
                   tabIndex: 0,
                   role: 'button',

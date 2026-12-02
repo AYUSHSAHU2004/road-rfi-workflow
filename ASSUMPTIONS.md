@@ -116,4 +116,17 @@
 114. Admins see the deactivate switch for everyone but themselves, and cannot change their own role, as the API requires.
 115. A temporary password is shown once in a dialog; it is not kept in the browser.
 116. The demo reset is offered only in builds with VITE_DEMO_MODE=true and only after typing RESET; the API also requires DEMO_MODE and the word.
-117. Curing hours of the layers are shown only in variant A (src/variant.js).
+117. Curing hours of the layers are not shown: variant A was not built. (Until Phase 23 they were shown only in variant A; src/variant.js now reads the switches of GET /variants.)
+118. No variant was assigned by Rodic. The main variant is B (revoked approval), always on; D (minimum length) is a bonus behind a switch, off by default. The switches are in the table variant_settings, changed by admins and audited.
+119. Decision 1 (variant B): an RFI at risk cannot be approved or partly approved (422 RFI_AT_RISK, the message names the revoked stretch). It can be rejected.
+120. Decision 2 (variant B): at-risk work does not count. "Effective approved" = status APPROVED or PARTLY_APPROVED and not at risk; it is used inside findApprovedRanges, so progress, the layer rule, planned vs actual, stuck stretches and the strip all agree. A DBM RFI on top of an at-risk WMM is refused by the normal layer rule. The km at risk are shown apart ("3.000 km done · 0.500 km at risk").
+121. "As on" a past day: an RFI counts as approved if it was decided by then and, at that moment, was not yet revoked (revoked_at later) and not at risk (at_risk_since later, or at_risk_cleared_at earlier). So figures of earlier days do not change after a revoke.
+122. Decision 3 (variant B): any engineer of the package may revoke, not only the one who approved.
+123. Fix 4 (variant B): when an approval is saved (whole or partial), the at-risk RFIs above are checked again bottom-up by layer order (WMM, then DBM, then BC) in the same transaction. An RFI is cleared when every layer below it is effectively approved over its whole range; so a WMM cleared first counts for the DBM above it.
+124. Fix 5 (variant B): a partial revoke first shrinks the original row to the revoked part and makes it REVOKED, then inserts the parts still approved as new revisions with the same decision (time, engineer). The original keeps its id, so its history stays on the revoked part.
+125. Fix 6 (variant D): a revision that keeps the range of its parent is exempt from the minimum length, for example the 50 m remainder of a partial approval of 450 m out of 500 m. A revision that changes its range is checked like a new RFI.
+126. Variant D: a short RFI is also allowed when it exactly fills a gap between effectively approved stretches of its own layer (approved on both sides, touching both ends). The minimum is MIN_RFI_LENGTH_M (100 m) in the config.
+127. Variant D runs inside the submit rules (after the layer rule, before the overlap rule), and POST /rfis/check runs the same rules without saving, so the form can explain a refusal while typing.
+128. Revoking flags the live RFIs (submitted to approved) of every higher layer that overlap the revoked part. An RFI flagged again keeps its first at_risk_since. Drafts and rejected RFIs are not flagged; they meet the layer rule on submit.
+129. A REVOKED RFI is not live, so a new RFI of the same layer can be raised on the stretch at once. Its range counts as not approved.
+130. On the strip, AT_RISK wins over every other status of a segment; REVOKED is drawn only where nothing live or approved lies on top of it.

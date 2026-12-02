@@ -1,5 +1,7 @@
 import { useParams } from 'react-router-dom';
 import { useRfi } from '../../../api/hooks/useRfis.js';
+import Alert from '../../../components/ui/Alert.jsx';
+import AtRiskBadge from '../../../components/ui/AtRiskBadge.jsx';
 import LayerBadge from '../../../components/ui/LayerBadge.jsx';
 import Spinner from '../../../components/ui/Spinner.jsx';
 import StatusChip from '../../../components/ui/StatusChip.jsx';
@@ -18,6 +20,7 @@ function Header({ rfi }) {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">{rfi.displayNo}</h1>
         <StatusChip status={rfi.status} />
+        <AtRiskBadge rfi={rfi} />
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-700">
         <LayerBadge layer={rfi.layer} />
@@ -34,6 +37,22 @@ function Header({ rfi }) {
   );
 }
 
+/** Variant B: why the RFI is at risk and what clears it. */
+function AtRiskBanner({ rfi }) {
+  if (!rfi.atRisk) return null;
+  return (
+    <div className="mb-6">
+      <Alert kind="warning" title="At risk: a layer below was revoked">
+        <p>{rfi.atRiskReason}</p>
+        <p className="mt-1">
+          This work does not count as done and cannot be approved until the layers below are
+          approved again on this stretch. It can still be rejected.
+        </p>
+      </Alert>
+    </div>
+  );
+}
+
 /** One RFI with everything about it, for all roles. */
 export default function RfiDetailPage() {
   const { id } = useParams();
@@ -44,6 +63,7 @@ export default function RfiDetailPage() {
   return (
     <>
       <Header rfi={rfi} />
+      <AtRiskBanner rfi={rfi} />
       <RfiActions key={rfi.id} rfi={rfi} onRefresh={refetch} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">

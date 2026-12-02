@@ -73,11 +73,14 @@ export const answersFor = (rfi, user = makeUser('CONTRACTOR')) => ({
   [`GET /rfis/${rfi.id}/attachments`]: [200, { items: [], canUpload: false }],
 });
 
-/** "METHOD /path" of the calls that changed something, in their order. */
+/** "METHOD /path" of the calls that changed something, in their order; the live check only reads. */
 export const writesOf = (fetchMock) =>
   fetchMock.mock.calls
     .map(([url, { method = 'GET' } = {}]) => `${method} ${url.replace('/api/v1', '')}`)
-    .filter((call) => !call.startsWith('GET') && call !== 'POST /auth/refresh');
+    .filter(
+      (call) =>
+        !call.startsWith('GET') && !['POST /auth/refresh', 'POST /rfis/check'].includes(call),
+    );
 
 /** Body of the last call of a method and path. */
 export const bodyOf = (fetchMock, method, path) =>

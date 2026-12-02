@@ -19,6 +19,9 @@ const ALLOWED = [
   ['INSPECTED', 'APPROVED', 'ENGINEER', 'approve'],
   ['INSPECTED', 'REJECTED', 'ENGINEER', 'reject'],
   ['INSPECTED', 'PARTLY_APPROVED', 'ENGINEER', 'partialApprove'],
+  // Variant B
+  ['APPROVED', 'REVOKED', 'ENGINEER', 'revoke'],
+  ['PARTLY_APPROVED', 'REVOKED', 'ENGINEER', 'revoke'],
 ];
 
 /** Returns "OK" or the refusal code the table above demands. */
@@ -49,9 +52,9 @@ describe('canTransition', () => {
     expect(outcome(from, to, role)).toBe(expected);
   });
 
-  test('covers all 196 combinations, of which exactly 6 pass', () => {
-    expect(COMBINATIONS).toHaveLength(196);
-    expect(COMBINATIONS.filter((combo) => outcome(...combo) === 'OK')).toHaveLength(6);
+  test('covers all 256 combinations, of which exactly 8 pass', () => {
+    expect(COMBINATIONS).toHaveLength(256);
+    expect(COMBINATIONS.filter((combo) => outcome(...combo) === 'OK')).toHaveLength(8);
   });
 
   test.each([
@@ -117,6 +120,8 @@ describe('allowedActions', () => {
     'SUBMITTED ENGINEER': ['schedule'],
     'SCHEDULED ENGINEER': ['inspect'],
     'INSPECTED ENGINEER': ['approve', 'reject', 'partialApprove'],
+    'APPROVED ENGINEER': ['revoke'],
+    'PARTLY_APPROVED ENGINEER': ['revoke'],
   };
   const PAIRS = STATUSES.flatMap((status) => ALL_ROLES.map((role) => [status, role]));
 
@@ -138,6 +143,7 @@ describe('isLive and isApprovedLike', () => {
     ['APPROVED', true, true],
     ['REJECTED', false, false],
     ['PARTLY_APPROVED', true, true],
+    ['REVOKED', false, false],
     ['NOPE', false, false],
   ])('%s: live %s, approved %s', (status, live, approved) => {
     expect(isLive(status)).toBe(live);

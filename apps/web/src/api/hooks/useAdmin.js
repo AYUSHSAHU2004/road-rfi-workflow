@@ -21,8 +21,11 @@ export function useAdminList(path, query = {}) {
   });
 }
 
-/** Everything that admin changes can show up in: the admin lists, and the lookups of all pages. */
-const CHANGED_KEYS = [['admin'], ['packages'], ['layers'], ['me']];
+/**
+ * Everything that admin changes can show up in: the admin lists, the lookups of all pages and
+ * the variant switches.
+ */
+const CHANGED_KEYS = [['admin'], ['packages'], ['layers'], ['me'], ['variants']];
 
 /**
  * A change of the admin API; afterwards everything it may show up in loads again.

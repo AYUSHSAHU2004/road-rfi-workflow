@@ -75,6 +75,8 @@ const PKG2_APPROVED = [
   ['WMM', '1+500', '2+000', 21],
   ['WMM', '2+000', '2+500', 19],
   ['WMM', '2+500', '3+000', 17],
+  // Variant B demo: approved WMM on GSB 4+000 to 5+000, ready to become at risk when GSB is revoked.
+  ['WMM', '4+000', '4+500', 5],
   ['DBM', '0+000', '0+500', 80],
   ['DBM', '0+500', '1+000', 26],
   ['DBM', '1+000', '1+500', 13],
@@ -94,6 +96,7 @@ const inProgress = () => [
   { pkg: 'PKG-2', layer: 'SG', from: '7+000', to: '8+000', ...inspected(6) },
   { pkg: 'PKG-2', layer: 'GSB', from: '5+000', to: '5+500', ...inspected(9) },
   { pkg: 'PKG-2', layer: 'GSB', from: '5+500', to: '6+000', ...submitted(20) },
+  { pkg: 'PKG-2', layer: 'WMM', from: '4+500', to: '5+000', ...submitted(6) }, // variant B demo
   { pkg: 'PKG-2', layer: 'DBM', from: '1+500', to: '2+000', ...scheduled(30, -20) },
   { pkg: 'PKG-2', layer: 'BC', from: '0+500', to: '1+000', status: 'DRAFT' },
 ];

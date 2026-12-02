@@ -18,6 +18,7 @@ export const ROUTE_ROLES = {
   '/admin/users': [ADMIN],
   '/admin/packages': [ADMIN],
   '/admin/layers': [ADMIN],
+  '/admin/variants': [ADMIN],
   '/admin/audit': [ADMIN],
 };
 

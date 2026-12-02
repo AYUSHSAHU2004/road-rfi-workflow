@@ -8,6 +8,8 @@ import DecideDialog from './DecideDialog.jsx';
 import InspectDialog from './InspectDialog.jsx';
 import PartialApproveDialog from './PartialApproveDialog.jsx';
 import RejectDialog from './RejectDialog.jsx';
+import RevokeDialog from './RevokeDialog.jsx';
+import RevokeResult from './RevokeResult.jsx';
 import ScheduleDialog from './ScheduleDialog.jsx';
 import SplitResult from './SplitResult.jsx';
 
@@ -18,6 +20,7 @@ export const ENGINEER_ACTIONS = {
   approve: { label: 'Approve', Dialog: ApproveDialog },
   partialApprove: { label: 'Partly approve', Dialog: PartialApproveDialog },
   reject: { label: 'Reject', Dialog: RejectDialog, variant: 'danger' },
+  revoke: { label: 'Revoke approval', Dialog: RevokeDialog, variant: 'danger' },
 };
 
 const DIALOGS = {
@@ -38,12 +41,13 @@ const isBlocking = (error) => [403, 404, 409].includes(error.status);
  *   dialog: import('react').ReactNode,
  *   notices: import('react').ReactNode,
  * }} open takes a key of ENGINEER_ACTIONS or "decide". dialog and notices go into the page:
- *   notices shows a change that came too late and the revisions of a partial approval
+ *   notices shows a change that came too late, the revisions of a partial approval and what a
+ *   revoke did
  */
 export function useEngineerActions() {
   const [current, setCurrent] = useState(null);
   const [blocked, setBlocked] = useState(null);
-  const [split, setSplit] = useState(null);
+  const [outcome, setOutcome] = useState(null);
   const queryClient = useQueryClient();
   const toast = useToast();
 
@@ -51,7 +55,7 @@ export function useEngineerActions() {
   const close = () => setCurrent(null);
   const open = (action, rfi) => {
     setBlocked(null);
-    setSplit(null);
+    setOutcome(null);
     setCurrent({ action, rfi });
   };
 
@@ -60,7 +64,7 @@ export function useEngineerActions() {
     try {
       const result = await request();
       toast.success(describe(result));
-      if (result.remainders) setSplit(result);
+      if (result.remainders || result.revoked) setOutcome(result);
       close();
     } catch (err) {
       if (!isBlocking(err)) throw err;
@@ -87,7 +91,8 @@ export function useEngineerActions() {
   const notices = (
     <>
       <ErrorBanner error={blocked} onRefresh={handleRefresh} />
-      {split && <SplitResult result={split} />}
+      {outcome?.remainders && <SplitResult result={outcome} />}
+      {outcome?.revoked && <RevokeResult result={outcome} />}
     </>
   );
   return { open, dialog, notices };

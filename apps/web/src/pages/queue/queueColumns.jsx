@@ -1,3 +1,4 @@
+import AtRiskBadge from '../../components/ui/AtRiskBadge.jsx';
 import Badge from '../../components/ui/Badge.jsx';
 import Button from '../../components/ui/Button.jsx';
 import LayerBadge from '../../components/ui/LayerBadge.jsx';
@@ -25,6 +26,7 @@ export function queueColumns({ contractor, showVisit, action, onAction }) {
         <span className="flex flex-wrap items-center gap-2 whitespace-nowrap font-bold">
           {rfi.displayNo}
           {rfi.overdue && <Badge tone="danger">Overdue</Badge>}
+          <AtRiskBadge rfi={rfi} />
         </span>
       ),
     },

@@ -79,7 +79,7 @@ test('everything works afterwards: login, the same token, overlap rule and audit
   await expect(db('rfis').insert({ ...copy, rfi_no: 'X/1' })).rejects.toThrow(
     'rfis_no_overlap_live',
   );
-  expect(await db.migrate.currentVersion()).toBe('013');
+  expect(await db.migrate.currentVersion()).toBe('014');
 });
 
 test('can run again, also twice at once, while others read', async () => {
@@ -89,7 +89,7 @@ test('can run again, also twice at once, while others read', async () => {
   const results = await Promise.all([reset(), reset(), ...reads]);
 
   expect(results.map(({ status }) => status)).toEqual([204, 204, ...reads.map(() => 200)]);
-  expect((await db('rfis').count().first()).count).toBe(82);
+  expect((await db('rfis').count().first()).count).toBe(84);
   const { rows } = await db.raw(
     'SELECT deadlocks FROM pg_stat_database WHERE datname = current_database()',
   );

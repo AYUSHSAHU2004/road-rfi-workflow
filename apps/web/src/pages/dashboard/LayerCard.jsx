@@ -6,15 +6,17 @@ import PlanBadge from './PlanBadge.jsx';
 const MAX_PERCENT = 100;
 
 /**
- * Km done of one layer, its share of the package and how it stands against the plan.
+ * Km done of one layer (and, variant B, km at risk), its share of the package and how it stands against the plan.
  * @param {{
- *   progress: { layer: { code: string, name: string }, doneKm: number, percent: number },
+ *   progress: {
+ *     layer: { code: string, name: string }, doneKm: number, atRiskKm: number, percent: number,
+ *   },
  *   comparison?: { status: string, daysBehind: number | null, todayPlannedKm: number },
  * }} props comparison is missing while the plan is loading
  */
 export default function LayerCard({ progress, comparison }) {
   const titleId = useId();
-  const { layer, doneKm, percent } = progress;
+  const { layer, doneKm, atRiskKm, percent } = progress;
   return (
     <article
       aria-labelledby={titleId}
@@ -25,6 +27,11 @@ export default function LayerCard({ progress, comparison }) {
         <span className="font-normal text-slate-500">{layer.name}</span>
       </h3>
       <p className="mt-2 text-2xl font-bold tabular-nums">{formatKmValue(doneKm)}</p>
+      {atRiskKm > 0 && (
+        <p className="text-sm font-medium tabular-nums text-red-800">
+          done · <span className="whitespace-nowrap">{formatKmValue(atRiskKm)}</span> at risk
+        </p>
+      )}
       <p className="mt-1 text-sm tabular-nums text-slate-600">
         {formatPercent(percent)} of the package
       </p>

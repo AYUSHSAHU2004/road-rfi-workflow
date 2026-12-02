@@ -171,6 +171,13 @@ describe('POST /rfis', () => {
       parentRfiId: null,
       actionNeeded: false,
       overdue: false,
+      atRisk: false,
+      atRiskReason: null,
+      atRiskSince: null,
+      revokedAt: null,
+      revokedBy: null,
+      revokeReason: null,
+      labTestRef: null,
       version: 1,
     });
   });

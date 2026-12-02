@@ -30,6 +30,7 @@ export const NAV_ITEMS = {
     { to: '/admin/users', label: 'Users', icon: 'users' },
     { to: '/admin/packages', label: 'Packages', icon: 'box' },
     { to: '/admin/layers', label: 'Layers', icon: 'layers' },
+    { to: '/admin/variants', label: 'Variants', icon: 'check' },
     { to: '/admin/audit', label: 'Audit log', icon: 'history' },
     ...PM_ITEMS,
   ],

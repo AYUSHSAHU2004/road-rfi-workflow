@@ -8,11 +8,11 @@
 
 ## Current status
 
-- **Current phase:** 23
+- **Current phase:** 24
 - **Last updated:** 2026-12-02
-- **Next step:** Phase 23 — Assigned variant (frontend feature complete; the variant is still to be filled in above)
+- **Next step:** Phase 24 — Security and robustness hardening
 - **Blockers:** none
-- **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
+- **Variant assigned by Rodic:** none was assigned; built **B — Revoked approval** (main, always on) and **D — Minimum length** (bonus, switch in Admin → Variants, off by default)
 
 ---
 
@@ -51,7 +51,7 @@
 - [x] Phase 22 — Stuck stretches, plan upload, admin, audit log
 
 **Variant + finish**
-- [ ] Phase 23 — Assigned variant
+- [x] Phase 23 — Assigned variant (B, plus D behind a switch)
 - [ ] Phase 24 — Security and robustness hardening
 - [ ] Phase 25 — Test completion, CI, fresh-clone check
 - [ ] Phase 26 — README, ASSUMPTIONS, DEMO script, slide notes
@@ -154,12 +154,12 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 | POST | /rfis/:id/attachments | CONTRACTOR, assigned ENGINEER | multipart `files`: 5 x 10 MB JPEG, PNG, PDF | 13 |
 | GET | /attachments/:attachmentId/download | all | the file; fetch it as a blob | 13 |
 | DELETE | /attachments/:attachmentId | uploader | delete a file | 13 |
-| GET | /packages/:id/progress?asOn= | all | km done per layer | 14 |
+| GET | /packages/:id/progress?asOn= | all | km done and km at risk per layer | 14, 23 |
 | GET | /packages/:id/strip | all | segments with status per layer | 14 |
 | GET | /packages/:id/strip/rfis?layer=&from=&to= | all | RFIs on a stretch | 14 |
 | GET | /packages/:id/planned-vs-actual?asOn= | PM, ADMIN, ENGINEER | monthly curve and days behind per layer, as on a day (default today) | 15, 20 |
 | GET | /packages/:id/stuck | PM, ADMIN, ENGINEER | idle stretches and waiting RFIs | 15 |
-| GET | /packages/:id/summary | PM, ADMIN, ENGINEER | open by status, overdue, rejected, approved this week | 16 |
+| GET | /packages/:id/summary | PM, ADMIN, ENGINEER | open by status, overdue, rejected, approved this week, at risk | 16, 23 |
 | GET | /plans?packageId=&month= | PM, ADMIN, ENGINEER | plan values for the grid | 15 |
 | POST | /plans/upload | PM, ADMIN | CSV in `file`, or `{ rows }`; all or nothing | 15 |
 | GET | /admin/companies | ADMIN | list | 16 |
@@ -178,6 +178,10 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 | POST | /admin/users/:id/reset-password | ADMIN | temporaryPassword | 16 |
 | GET | /admin/audit?entity=&entityId=&actorId=&action=&from=&to=&page=&pageSize= | ADMIN | whole audit log, newest first; IST days | 16 |
 | POST | /admin/reset-demo | ADMIN | `{ confirm: "RESET" }`; 404 unless DEMO_MODE=true | 16 |
+| GET | /variants | all | switches: `{ items: [{ code, name, description, enabled, updatedAt }] }` | 23 |
+| PUT | /admin/variants/:code | ADMIN | `{ enabled }` for B or D; audited | 23 |
+| POST | /rfis/check | CONTRACTOR | `{ packageId, layerCode, chFrom, chTo, rfiId? }` -> `{ lengthM, problems, minimumLength }`; the submit rules without saving | 23 |
+| POST | /rfis/:id/revoke | ENGINEER of the package | variant B: `{ version, labTestRef, reason, revokedFrom?, revokedTo? }` -> revoked, approved (parts kept), atRisk | 23 |
 
 ---
 
@@ -924,6 +928,37 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
   - Admin lists come from `useAdminList(path, query)` and changes go through `useAdminMutation`, which reloads the admin lists and the lookups (packages, layers, me).
   - Tests that log in as admin use `makeUser('ADMIN')` (id 7), so the admin's own row is user 7.
 
+### Phase 23 — Variants B (revoked approval) and D (minimum length)
+
+- **Status:** done
+- **Date:** 2026-12-02
+- **Built:** no variant was assigned, so the user chose **B — Revoked approval** as the main variant (always on) and **D — Minimum length** as a bonus behind a switch (off by default). Both live in `apps/api/src/modules/variant/` with small hooks into the existing services.
+- **Switches:** table `variant_settings (code 'B' | 'D', enabled, updated_by, updated_at)`, seeded B on, D off. `isVariantEnabled(trx, code)` in `variantSettings.js`; admin page `/admin/variants` with one switch per variant, each change audited (entity `variant`, field `enabled`). The web reads them with `useVariants()` (`apps/web/src/variant.js`), which replaced the `VARIANT` constant; the curing-hours column is gone.
+- **Variant B rules:**
+  - Status REVOKED: APPROVED or PARTLY_APPROVED → REVOKED by any engineer of the package, with a lab test reference and a reason (≥ 5 characters). Optional part (`revokedFrom`, `revokedTo`): the original row shrinks to the revoked part and becomes REVOKED first, then the parts still approved are inserted as new revisions (approved, same decision), audited as REVOKE_SPLIT and SPLIT_REMAINDER.
+  - **Effective approved** (`effectiveApproval.js`, used inside `findApprovedRanges`): status approved-like and not at risk, at a moment: an RFI revoked later, or at risk only later (`at_risk_since`) or cleared before (`at_risk_cleared_at`), still counts "as on" an earlier day. Used for progress, the layer rule, planned vs actual, stuck stretches and the strip.
+  - Revoking flags every live RFI of a higher layer that overlaps the revoked part: `at_risk`, `at_risk_reason` (names the layer, stretch and lab test), `at_risk_since`; audited FLAG_AT_RISK. At-risk RFIs cannot be approved or partly approved (422 RFI_AT_RISK naming the reason); reject stays allowed.
+  - A new RFI of the revoked layer can be raised on the stretch again. Each approval (also partial) re-checks the at-risk RFIs above, bottom-up by layer, in the same transaction: an RFI is cleared when every layer below is effectively approved over its whole range (CLEAR_AT_RISK), so a cleared WMM counts for the DBM above it.
+  - Strip: AT_RISK (hatched red on yellow, `<pattern id="strip-at-risk">`, also in the PNG) wins over APPROVED; REVOKED is dark red with a dashed border. Order: AT_RISK > APPROVED > UNDER_INSPECTION > REVOKED > REJECTED > NOT_STARTED.
+- **Variant D rules** (`minLengthRule.js`, only when switched on): inside `validateSubmission` (layer rule → D → lock → overlap), so submit and `POST /rfis/check` give the same answer. An RFI shorter than `MIN_RFI_LENGTH_M` (config, default 100) is refused with 422 RFI_TOO_SHORT "RFI must cover at least 100 m (this one is 60 m)", unless it exactly fills a gap between effectively approved stretches of its own layer, or it is a revision that keeps the range of its parent (the 50 m remainder of a partial approval can be resubmitted).
+- **Screens:** "Revoke approval" (danger) in the engineer actions with lab test, reason and an optional part (range selector and inputs); afterwards a notice lists the parts still approved and the RFIs now at risk, as links. RFI page: "At risk" badge, warning banner with the reason, revoke details (revoked at/by, lab test, reason). "At risk" badge in the RFI list and the queue. Dashboard: "x km done · y km at risk" on layer cards, tile "At risk (layer below revoked)". RFI form: live check while typing (`StretchCheck.jsx`, 400 ms after the last change): what would be refused, or "This stretch can be submitted."; with D on also the minimum length, or "Fills a 60 m gap … — allowed". Audit sentences for REVOKE_SPLIT, FLAG_AT_RISK, CLEAR_AT_RISK; the audit filter knows the new actions and the `variant` entity.
+- **Files added:** `apps/api/src/db/migrations/014_variants.js`; `apps/api/src/modules/variant/` (`variantSettings.js`, `effectiveApproval.js`, `atRisk.js`, `minLengthRule.js`, `submission.js`, `revoke.service.js`, `variant.schemas.js`, `variant.controller.js`, `variant.routes.js`); `apps/api/tests/integration/variantB.test.js`, `variantD.test.js`; web `components/rfi/RevokeDialog.jsx`, `RevokeResult.jsx`, `components/ui/AtRiskBadge.jsx`, `pages/admin/VariantsAdminPage.jsx`, `pages/rfis/form/StretchCheck.jsx`, `tests/pages/variants.test.jsx`.
+- **Files changed:** shared `constants.js` (REVOKED, STRIP_STATUS AT_RISK/REVOKED), `stateMachine.js` (revoke edges); API `app.js`, `config.js`, `progress/*` (effective approval, `atRiskKm`, strip status), `rfi.repo.js`, `rfi.service.js` (submit through `validateSubmission`, approve refuses at risk and clears above), `rfi.partial.service.js`, `rfi.actions.js`, `rfi.mapper.js`, seed `04_rfis_realistic.js`; web `variant.js`, `rfiStatus.js`, `StatusChip.jsx`, `stripStatus.js`, `StripSvg.jsx`, `useEngineerActions.jsx`, `api/rfis.js`, `useAdmin.js`, RFI page, list and queue columns, dashboard `LayerCard` and `SummaryTiles`, `RfiForm`, `formErrors.js`, `auditText.js`, `auditValue.js`, routes, navigation, `App.jsx`, `LayersAdminPage.jsx`; `.env.example`, `docker-compose.yml` (`MIN_RFI_LENGTH_M`).
+- **API endpoints added:** `GET /variants`, `PUT /admin/variants/:code`, `POST /rfis/check`, `POST /rfis/:id/revoke` (see API reference). RFI rows also carry `atRisk`, `atRiskReason`, `atRiskSince`, `revokedAt`, `revokedBy`, `revokeReason`, `labTestRef`; progress layers `atRiskM`, `atRiskKm`; summary `atRiskCount`. `allowedActions` has `revoke` for APPROVED and PARTLY_APPROVED (engineers, while B is on) and leaves out approve/partialApprove while at risk.
+- **DB changes (migrations):** `014_variants.js`: status check with REVOKED; rfis columns `at_risk` (default false), `at_risk_reason`, `at_risk_since`, `at_risk_cleared_at`, `revoked_at`, `revoked_by` (users), `revoke_reason`, `lab_test_ref`, index (package_id, at_risk); table `variant_settings` with B on and D off. Seed: PKG-2 WMM 4+000–4+500 approved and 4+500–5+000 submitted on top of the approved GSB 4+000–5+000 (84 RFIs).
+- **Tests:** 1118 unit tests (API 136, web 464 with 16 new, shared 518 with the revoke edges) — `npm test`; 710 integration tests (42 new in `variantB.test.js` and `variantD.test.js`; the panel scenario now runs twice, with the default switches and with D on) — `npm run test:e2e`. In a `node:20` container: lint, Prettier, all unit and integration tests passed; the web build (`npm run build -w apps/web`) passed. 11 deliberate mistakes (copy outside OneDrive), all caught: at-risk work counted, revoked counted after the revoke, clearing top-down, approve on an at-risk RFI, revoke keeping the whole range, revoke offered with B off, no exemption for a remainder, whole part sent with ends, live check without the draft id, revoked without dashed border, km at risk shown for every layer.
+- **How to verify manually** (done with Docker on 2026-12-02; the 30-second demo):
+  1. engineer1@demo.com, PKG-2, All RFIs → PKG-2/GSB/0006 (4+000–5+000) → "Revoke approval", lab test LAB-2026-117, a reason → the notice names PKG-2/WMM/0007 (4+000–4+500) and /0009 (4+500–5+000) as now at risk.
+  2. Open PKG-2/WMM/0007: "At risk" badge and banner with "GSB approval revoked on 4+000 to 5+000 (lab test LAB-2026-117)"; no Approve button.
+  3. Strip view of PKG-2: GSB 4+000–5+000 dark red (Revoked), WMM 4+000–5+000 hatched (At risk).
+  4. pm@demo.com, dashboard of PKG-2: GSB 4.000 km (was 5.000), WMM "3.000 km · done · 0.500 km at risk" (was 3.500), tile "At risk (layer below revoked)" 2. "As on" yesterday shows the old figures.
+  5. admin@demo.com, Admin → Variants: switch D on (toast, audit entry). contractor2@demo.com, New RFI on PKG-2, GSB 4+000–4+060: "This stretch would be refused — RFI must cover at least 100 m (this one is 60 m). Short RFIs are only allowed when they exactly fill a gap between approved stretches." before saving.
+- **Known issues / TODO carried forward:** no notifications module exists, so nobody is told when work becomes at risk (see "What I'd do next"). The live check asks the API 400 ms after each change of package, layer or chainage.
+- **Notes for next chat:**
+  - Variant code: `apps/api/src/modules/variant/`; the one meaning of "approved" is `whereEffectivelyApproved` — use it for anything new that counts approved work.
+  - Switches: `isVariantEnabled(trx, 'B' | 'D')` on the API, `useVariants()` on the web. The panel scenario runs twice, with the defaults and with D on.
+  - Decisions 1–3 and fixes 4–6 of the variant are in ASSUMPTIONS.md (119–130).
+
 ---
 
 ## Open issues / TODO (running list)
@@ -950,10 +985,16 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 
 ---
 
+## What I'd do next
+
+- Notifications for variant B: tell the contractor and the engineers of the layers above when their work becomes at risk, and when the risk is cleared. There is no notifications module yet, so today they see it only in the app (badge, banner, dashboard tile).
+
+---
+
 ## Panel scenario checklist (must stay green)
 
 - [x] GSB approved on 10+000–10+500 and 10+700–11+000 (seeded)
 - [x] WMM 10+000–11+000 refused with "GSB not approved on 10+500 to 10+700" (API level and UI with red part)
 - [x] WMM 10+000–10+500, partly approved 10+000–10+300 → WMM km done = 0.3 (API level; `npm run test:panel`)
 - [x] Approve one RFI from two browsers at once → one succeeds, other sees clear message (API level and UI, two sessions)
-- [ ] Assigned variant works and is tested
+- [x] Assigned variant works and is tested (B always on, D behind a switch; panel test runs with D off and on)

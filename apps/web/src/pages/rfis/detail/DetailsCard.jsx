@@ -23,10 +23,19 @@ export default function DetailsCard({ rfi }) {
     ['Inspection notes', rfi.inspectionNotes],
     ['Decided', rfi.decidedAt && `${formatDateTimeIST(rfi.decidedAt)} by ${rfi.decidedBy.name}`],
     ['Remarks', rfi.decisionRemarks],
+    ['Revoked', rfi.revokedAt && `${formatDateTimeIST(rfi.revokedAt)} by ${rfi.revokedBy.name}`],
+    ['Lab test', rfi.labTestRef],
   ].filter(([, value]) => value);
 
   return (
     <Card title="Details">
+      {rfi.revokeReason && (
+        <div className="mb-5">
+          <Alert kind="error" title="Reason the approval was revoked">
+            {rfi.revokeReason}
+          </Alert>
+        </div>
+      )}
       {rfi.rejectReason && (
         <div className="mb-5">
           <Alert kind="error" title="Reason for the rejection">

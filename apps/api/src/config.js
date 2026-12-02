@@ -15,6 +15,7 @@ const envSchema = z
     UPLOAD_DIR: z.string().min(1).default('./uploads'),
     STUCK_IDLE_DAYS: z.coerce.number().int().positive().default(30),
     WAITING_HOURS: z.coerce.number().int().positive().default(48),
+    MIN_RFI_LENGTH_M: z.coerce.number().int().positive().default(100),
     DEMO_MODE: z.stringbool().default(false),
     COOKIE_SECURE: z.stringbool().optional(),
   })

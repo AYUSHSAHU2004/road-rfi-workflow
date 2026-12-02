@@ -117,7 +117,7 @@ describe('seeded data', () => {
   });
 
   test('has realistic data of all six layers on PKG-2', () => {
-    expect(LAYERS.map(({ code }) => kmDone('PKG-2', code))).toEqual([9, 7, 5, 3, 1.5, 0.5]);
+    expect(LAYERS.map(({ code }) => kmDone('PKG-2', code))).toEqual([9, 7, 5, 3.5, 1.5, 0.5]);
   });
 
   test('has no overlapping live RFIs', async () => {

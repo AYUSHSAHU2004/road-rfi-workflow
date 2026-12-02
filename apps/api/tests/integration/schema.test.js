@@ -23,6 +23,7 @@ const TABLES = [
   'rfis',
   'user_packages',
   'users',
+  'variant_settings',
 ];
 
 /** Matches a Postgres error by code and, if given, by constraint name. */
@@ -277,7 +278,9 @@ describe('resetDb', () => {
     await resetDb();
 
     const counts = await Promise.all(TABLES.map((table) => db(table).count().first()));
-    expect(counts).toEqual(TABLES.map(() => ({ count: 0 })));
+    // Only the switches of the variants, which the migration fills: B on and D off.
+    const expected = TABLES.map((table) => ({ count: table === 'variant_settings' ? 2 : 0 }));
+    expect(counts).toEqual(expected);
   });
 });
 

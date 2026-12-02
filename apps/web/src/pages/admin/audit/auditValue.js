@@ -14,7 +14,7 @@ export function compactValue(value) {
 }
 
 /** Kinds of records in the log, for the filter. */
-export const AUDIT_ENTITIES = ['rfi', 'plan', 'package', 'layer', 'user', 'company'];
+export const AUDIT_ENTITIES = ['rfi', 'plan', 'package', 'layer', 'user', 'company', 'variant'];
 
 /** Actions the API writes, for the filter. */
 export const AUDIT_ACTIONS = [
@@ -25,6 +25,9 @@ export const AUDIT_ACTIONS = [
   'RESUBMIT',
   'SPLIT',
   'SPLIT_REMAINDER',
+  'REVOKE_SPLIT',
+  'FLAG_AT_RISK',
+  'CLEAR_AT_RISK',
   'LOGIN',
   'RESET_PASSWORD',
 ];

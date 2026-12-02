@@ -16,8 +16,8 @@ const COMPARISONS = {
 
 const layerOf = ({ code, name, seq }) => ({ code, name, seq });
 
-/** Answer of GET progress; with asOn every layer has less. */
-function progress(asOn) {
+/** Answer of GET progress; with asOn every layer has less. atRiskKm by layer code. */
+function progress(asOn, atRiskKm = {}) {
   const factor = asOn ? 0.5 : 1;
   return {
     packageId: 1,
@@ -27,6 +27,7 @@ function progress(asOn) {
       doneM: DONE_KM[i] * factor * 1000,
       doneKm: DONE_KM[i] * factor,
       percent: Math.round(DONE_KM[i] * factor * 50) / 10,
+      atRiskKm: atRiskKm[layer.code] ?? 0,
     })),
   };
 }
@@ -52,6 +53,7 @@ const SUMMARY = {
   overdueCount: 3,
   rejectedAwaitingResubmit: 2,
   approvedThisWeek: 5,
+  atRiskCount: 1,
 };
 
 const searchOf = (path) => Object.fromEntries(new URL(path, 'http://web').searchParams);
@@ -145,6 +147,15 @@ test('summary tiles count RFIs and lead to the lists', async () => {
     '/rfis?status=REJECTED',
   );
   expect(tiles.getByText('Approved this week').nextSibling).toHaveTextContent('5');
+  expect(tiles.getByText('At risk (layer below revoked)').nextSibling).toHaveTextContent('1');
+});
+
+test('variant B: a layer card shows the km at risk apart from the km done', async () => {
+  await openDashboard('/dashboard', {
+    'GET /packages/1/progress': ({ url }) => jsonResponse(200, progress(asOnOf(url), { WMM: 0.5 })),
+  });
+  expect(card('WMM')).toHaveTextContent(/0\.300 km\s*done · 0\.500 km at risk/);
+  expect(card('GSB')).not.toHaveTextContent('at risk');
 });
 
 describe('as on', () => {

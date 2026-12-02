@@ -3,6 +3,9 @@ import { isAssigned } from './rules/assignmentRule.js';
 
 const { DRAFT, SCHEDULED, INSPECTED, REJECTED } = RFI_STATUS;
 
+/** Approving work that is at risk is refused (variant B), rejecting it is not. */
+const BLOCKED_WHILE_AT_RISK = ['approve', 'partialApprove'];
+
 /** Statuses whose next step belongs to the assigned engineer only. */
 const ASSIGNED_ONLY = [SCHEDULED, INSPECTED];
 
@@ -23,10 +26,15 @@ export function findResubmission(chain, sourceId) {
  * @param {object} user req.user
  * @param {object} row RFI with details
  * @param {object[]} chain all revisions of its number
+ * @param {{ canRevoke: boolean }} variants whether variant B is switched on
  * @returns {string[]}
  */
-export function listAllowedActions(user, row, chain) {
+export function listAllowedActions(user, row, chain, { canRevoke }) {
   if (ASSIGNED_ONLY.includes(row.status) && !isAssigned(user, row)) return [];
-  const actions = allowedActions(row.status, user.role);
+  const actions = allowedActions(row.status, user.role).filter(
+    (action) =>
+      (action !== 'revoke' || canRevoke) &&
+      !(row.at_risk && BLOCKED_WHILE_AT_RISK.includes(action)),
+  );
   return user.role === ROLES.CONTRACTOR ? [...actions, ...contractorExtras(row, chain)] : actions;
 }

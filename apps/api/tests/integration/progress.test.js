@@ -100,6 +100,8 @@ describe('GET progress', () => {
       doneM: 800,
       doneKm: 0.8,
       percent: 4,
+      atRiskM: 0,
+      atRiskKm: 0,
     });
     expect(body.layers[3]).toMatchObject({ doneM: 0, doneKm: 0, percent: 0 });
   });

@@ -10,7 +10,7 @@ import {
   ZOOM_LEVELS,
 } from '../../src/components/strip/stripScale.js';
 import { styleOf, STRIP_STYLES } from '../../src/components/strip/stripStatus.js';
-import { describeSegment } from '../../src/components/strip/StripSvg.jsx';
+import StripSvg, { describeSegment } from '../../src/components/strip/StripSvg.jsx';
 import StripView from '../../src/components/strip/StripView.jsx';
 import { STRIP_LAYERS } from '../helpers/strip.js';
 
@@ -110,7 +110,33 @@ test('a segment is described as in its tooltip', () => {
 });
 
 test('a status the map does not know is grey and keeps its name', () => {
-  expect(styleOf('AT_RISK')).toMatchObject({ label: 'AT_RISK', fill: '#94a3b8' });
+  expect(styleOf('SOMETHING_NEW')).toMatchObject({ label: 'SOMETHING_NEW', fill: '#94a3b8' });
+});
+
+test('variant B: at-risk work is hatched, a revoked stretch is dark red with a dashed border', () => {
+  const segments = [
+    { from: 0, to: 500, status: 'REVOKED', rfiIds: [1] },
+    { from: 500, to: 1000, status: 'AT_RISK', rfiIds: [2] },
+    { from: 1000, to: 2000, status: 'APPROVED', rfiIds: [3] },
+  ];
+  const { container } = render(
+    <StripSvg
+      rows={[{ layer: { code: 'WMM' }, segments }]}
+      scale={(metres) => metres / 10}
+      width={200}
+      ticks={[0, 2000]}
+    />,
+  );
+  const rect = (status) => container.querySelector(`rect[data-status="${status}"]`);
+  expect(container.querySelector('pattern#strip-at-risk')).not.toBeNull();
+  expect(rect('AT_RISK')).toHaveAttribute('fill', 'url(#strip-at-risk)');
+  expect(rect('REVOKED')).toHaveAttribute('fill', '#991b1b');
+  expect(rect('REVOKED')).toHaveAttribute('stroke-dasharray', '4 2');
+  expect(rect('REVOKED').getAttribute('stroke')).not.toBe('#ffffff');
+  expect(rect('APPROVED')).toHaveAttribute('stroke', '#ffffff');
+  expect(rect('APPROVED')).not.toHaveAttribute('stroke-dasharray');
+  expect(STRIP_STYLES.AT_RISK.label).toBe('At risk');
+  expect(STRIP_STYLES.REVOKED.label).toBe('Revoked');
 });
 
 test('approvedBelow finds where the layer below is approved', () => {

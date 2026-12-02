@@ -145,6 +145,7 @@ describe('GET /packages/:id/summary', () => {
       overdueCount: 0,
       rejectedAwaitingResubmit: 0,
       approvedThisWeek: 0,
+      atRiskCount: 0,
     });
   });
 
@@ -178,6 +179,7 @@ describe('GET /packages/:id/summary', () => {
       overdueCount: 2,
       rejectedAwaitingResubmit: 1,
       approvedThisWeek: 2,
+      atRiskCount: 0,
     });
   });
 

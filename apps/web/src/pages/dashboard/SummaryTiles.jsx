@@ -33,7 +33,10 @@ function Tile({ label, value, to, isWarning = false }) {
 export default function SummaryTiles({ summary }) {
   const open = summary && Object.values(summary.openRfis).reduce((sum, count) => sum + count, 0);
   return (
-    <section aria-label="RFIs right now" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <section
+      aria-label="RFIs right now"
+      className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5"
+    >
       <Tile label="Open RFIs" value={open} to="/rfis?status=SUBMITTED,SCHEDULED,INSPECTED" />
       <Tile
         label="Overdue (over 48 h waiting)"
@@ -48,6 +51,7 @@ export default function SummaryTiles({ summary }) {
         isWarning
       />
       <Tile label="Approved this week" value={summary?.approvedThisWeek} />
+      <Tile label="At risk (layer below revoked)" value={summary?.atRiskCount} isWarning />
     </section>
   );
 }

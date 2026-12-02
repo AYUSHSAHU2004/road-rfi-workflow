@@ -2,6 +2,7 @@ import { APPROVED_STATUSES, LIVE_STATUSES, RFI_STATUS } from '@rfi/shared';
 import { clock } from '../../common/clock.js';
 import { containing } from '../../common/sql.js';
 import { config } from '../../config.js';
+import { whereEffectivelyApproved } from '../variant/effectiveApproval.js';
 
 const HOUR_MS = 3_600_000;
 
@@ -28,6 +29,7 @@ function rfisWithDetails(trx) {
     .join('users as raiser', 'raiser.id', 'rfis.raised_by')
     .leftJoin('users as engineer', 'engineer.id', 'rfis.assigned_engineer_id')
     .leftJoin('users as decider', 'decider.id', 'rfis.decided_by')
+    .leftJoin('users as revoker', 'revoker.id', 'rfis.revoked_by')
     .select(
       'rfis.*',
       'packages.code as package_code',
@@ -37,6 +39,7 @@ function rfisWithDetails(trx) {
       'raiser.name as raised_by_name',
       'engineer.name as assigned_engineer_name',
       'decider.name as decided_by_name',
+      'revoker.name as revoked_by_name',
       trx.raw(`${DISPLAY_NO} AS display_no`),
       trx.raw(`${ACTION_NEEDED} AS action_needed`),
       trx.raw(`${OVERDUE} AS overdue`, [waitingSince()]),
@@ -121,13 +124,13 @@ export function lockRevisions(trx, rfiNo) {
 }
 
 /**
- * Finds the approved and partly approved ranges that reach into a stretch.
+ * Finds the ranges that reach into a stretch and count as approved now: not revoked and not at
+ * risk (variant B).
  * @returns {Promise<Array<{ from: number, to: number }>>}
  */
 export function findApprovedRanges(trx, stretch) {
-  return whereOnStretch(trx('rfis'), stretch)
-    .whereIn('status', APPROVED_STATUSES)
-    .select('ch_from as from', 'ch_to as to');
+  const query = whereOnStretch(trx('rfis'), stretch).select('ch_from as from', 'ch_to as to');
+  return whereEffectivelyApproved(query, clock.now());
 }
 
 /** Finds the RFIs, with details, that overlap a stretch, newest first; drafts are left out. */
@@ -163,6 +166,16 @@ export async function countNotResubmitted(trx, packageId) {
   const { count } = await trx('rfis')
     .where({ package_id: packageId })
     .whereRaw(ACTION_NEEDED)
+    .count()
+    .first();
+  return count;
+}
+
+/** Counts the live RFIs of a package that are at risk (variant B). */
+export async function countAtRisk(trx, packageId) {
+  const { count } = await trx('rfis')
+    .where({ package_id: packageId, at_risk: true })
+    .whereIn('status', LIVE_STATUSES)
     .count()
     .first();
   return count;

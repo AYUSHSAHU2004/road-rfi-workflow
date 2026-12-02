@@ -7,6 +7,7 @@ import { auditContext, findVisible } from './rfi.access.js';
 import { toDto } from './rfi.mapper.js';
 import * as repo from './rfi.repo.js';
 import { applyTransition } from './rfi.service.js';
+import { assertNotAtRisk, clearSupportedRfis } from '../variant/atRisk.js';
 import { assertAssigned } from './rules/assignmentRule.js';
 import { assertRealPart } from './rules/partialRule.js';
 
@@ -101,6 +102,7 @@ export function partialApprove(user, id, input, requestId) {
       patch: { ch_from: approved.from, ch_to: approved.to, ...decision },
       extraChecks: () => {
         assertAssigned(user, original);
+        assertNotAtRisk(original);
         assertRealPart(whole, approved);
       },
     });
@@ -113,6 +115,8 @@ export function partialApprove(user, id, input, requestId) {
       decision: { ...decision, reject_reason: input.reason },
     });
     await recordSplit(trx, { user, requestId, original, approved, remainders });
+    const layerSeq = original.layer_seq;
+    await clearSupportedRfis(trx, { packageId: original.package_id, layerSeq, user, requestId });
 
     const ids = remainders.map((row) => row.id);
     return { approved: approvedDto, remainders: (await repo.findByIds(trx, ids)).map(toDto) };

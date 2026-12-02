@@ -71,6 +71,7 @@ function EditRfi({ rfi }) {
       {rfi.parentRfiId !== null && <RevisionBanner rfi={rfi} />}
       <RfiForm
         initial={initial}
+        rfiId={rfi.id}
         initialError={state?.error ?? null}
         isTargetFixed={rfi.rfiNo !== null}
         isDirty={files.length > 0}

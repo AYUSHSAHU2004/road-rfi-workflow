@@ -21,6 +21,10 @@ const FIELD_LABELS = {
   decided_by: 'Decided by',
   decision_remarks: 'Remarks',
   reject_reason: 'Reason for the rejection',
+  revoked_at: 'Revoked',
+  revoked_by: 'Revoked by',
+  revoke_reason: 'Reason for the revoke',
+  lab_test_ref: 'Lab test',
 };
 
 const formatTime = (value) => formatDateTimeIST(value);
@@ -33,10 +37,12 @@ const FORMATS = {
   scheduled_at: formatTime,
   inspected_at: formatTime,
   decided_at: formatTime,
+  revoked_at: formatTime,
   package_id: (value, { packages }) => packages.get(value),
   layer_id: (value, { layers }) => layers.get(value),
   assigned_engineer_id: (value, { people }) => people.get(value),
   decided_by: (value, { people }) => people.get(value),
+  revoked_by: (value, { people }) => people.get(value),
 };
 
 /** Shows a value of the audit log; an id without a name stays an id. */
@@ -53,6 +59,12 @@ function describeSplit({ newValue }) {
   return `approved ${rangeText(newValue.approved)} and split off ${rest}`;
 }
 
+/** Variant B: a partial revoke; the kept parts stay approved as new revisions. */
+function describeRevokeSplit({ newValue }) {
+  const kept = newValue.kept.map((part) => `${rangeText(part)} (R${part.revision})`).join(', ');
+  return `revoked ${rangeText(newValue.revoked)}; still approved: ${kept}`;
+}
+
 /** Sentences for entries that are more than a changed value. */
 const SENTENCES = {
   CREATE: ({ field, newValue }) =>
@@ -63,6 +75,9 @@ const SENTENCES = {
   SPLIT: describeSplit,
   SPLIT_REMAINDER: () => 'split this part off',
   STATUS_CHANGE: () => 'changed the status',
+  REVOKE_SPLIT: describeRevokeSplit,
+  FLAG_AT_RISK: ({ newValue }) => `marked it at risk: ${newValue}`,
+  CLEAR_AT_RISK: () => 'cleared the risk: the layers below are approved again',
 };
 
 /**

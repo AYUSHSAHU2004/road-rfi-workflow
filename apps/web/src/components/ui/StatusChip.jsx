@@ -2,12 +2,18 @@ import { RFI_STATUS } from '@rfi/shared';
 import clsx from 'clsx';
 import { STATUS_LABELS } from '../../lib/rfiStatus.js';
 
-const { DRAFT, SUBMITTED, SCHEDULED, INSPECTED, APPROVED, REJECTED, PARTLY_APPROVED } = RFI_STATUS;
+const { DRAFT, SUBMITTED, SCHEDULED, INSPECTED, APPROVED, REJECTED, PARTLY_APPROVED, REVOKED } =
+  RFI_STATUS;
 
 const DRAFT_STYLE = { chip: 'bg-status-draft/10', dot: 'bg-status-draft' };
 const INSPECTION_STYLE = { chip: 'bg-status-inspection/15', dot: 'bg-status-inspection' };
 const APPROVED_STYLE = { chip: 'bg-status-approved/10', dot: 'bg-status-approved' };
 const REJECTED_STYLE = { chip: 'bg-status-rejected/10', dot: 'bg-status-rejected' };
+/** Variant B: red like a rejection, with a border so the two are told apart. */
+const REVOKED_STYLE = {
+  chip: 'bg-status-rejected/10 ring-1 ring-inset ring-status-rejected',
+  dot: 'bg-status-rejected',
+};
 
 const STYLES = {
   [DRAFT]: DRAFT_STYLE,
@@ -17,6 +23,7 @@ const STYLES = {
   [APPROVED]: APPROVED_STYLE,
   [PARTLY_APPROVED]: APPROVED_STYLE,
   [REJECTED]: REJECTED_STYLE,
+  [REVOKED]: REVOKED_STYLE,
 };
 
 /**

@@ -10,6 +10,7 @@ import AuditPage from './pages/admin/audit/AuditPage.jsx';
 import LayersAdminPage from './pages/admin/LayersAdminPage.jsx';
 import PackagesAdminPage from './pages/admin/PackagesAdminPage.jsx';
 import UsersPage from './pages/admin/users/UsersPage.jsx';
+import VariantsAdminPage from './pages/admin/VariantsAdminPage.jsx';
 import PlansPage from './pages/plans/PlansPage.jsx';
 import RfiDetailPage from './pages/rfis/detail/RfiDetailPage.jsx';
 import RfiEditPage from './pages/rfis/form/RfiEditPage.jsx';
@@ -37,6 +38,7 @@ const PAGES = {
   '/admin/users': <UsersPage />,
   '/admin/packages': <PackagesAdminPage />,
   '/admin/layers': <LayersAdminPage />,
+  '/admin/variants': <VariantsAdminPage />,
   '/admin/audit': <AuditPage />,
 };
 

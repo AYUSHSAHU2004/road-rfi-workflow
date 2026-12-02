@@ -47,6 +47,13 @@ export function toDto(row) {
     parentRfiId: row.parent_rfi_id,
     actionNeeded: row.action_needed,
     overdue: row.overdue,
+    atRisk: row.at_risk,
+    atRiskReason: row.at_risk_reason,
+    atRiskSince: row.at_risk_since,
+    revokedAt: row.revoked_at,
+    revokedBy: toPerson(row.revoked_by, row.revoked_by_name),
+    revokeReason: row.revoke_reason,
+    labTestRef: row.lab_test_ref,
     version: row.version,
   };
 }

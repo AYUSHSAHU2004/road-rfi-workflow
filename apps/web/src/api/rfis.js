@@ -38,3 +38,6 @@ export const rejectRfi = act('reject');
 
 /** Approves a part; returns { approved, remainders }. */
 export const partialApproveRfi = act('partial-approve');
+
+/** Variant B: revokes an approval; returns { revoked, approved, atRisk }. */
+export const revokeRfi = act('revoke');

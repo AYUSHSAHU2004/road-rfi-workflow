@@ -2,7 +2,12 @@ import { RFI_STATUS, startOfWeekIST } from '@rfi/shared';
 import { clock } from '../../common/clock.js';
 import { assertPackageVisible } from '../../common/scope.js';
 import { db } from '../../db/knex.js';
-import { countApprovedSince, countByStatus, countNotResubmitted } from '../rfi/rfi.repo.js';
+import {
+  countApprovedSince,
+  countAtRisk,
+  countByStatus,
+  countNotResubmitted,
+} from '../rfi/rfi.repo.js';
 import { findWaitingRfis } from './stuck.service.js';
 
 /** Statuses between the submit and the decision. */
@@ -21,5 +26,6 @@ export async function getSummary(user, packageId) {
     overdueCount: waiting.length,
     rejectedAwaitingResubmit: await countNotResubmitted(db, packageId),
     approvedThisWeek: await countApprovedSince(db, packageId, startOfWeekIST(clock.now())),
+    atRiskCount: await countAtRisk(db, packageId),
   };
 }

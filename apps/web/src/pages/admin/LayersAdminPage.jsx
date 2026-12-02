@@ -6,7 +6,6 @@ import ErrorBanner from '../../components/ui/ErrorBanner.jsx';
 import { Input } from '../../components/ui/inputs.jsx';
 import PageHeader from '../../components/ui/PageHeader.jsx';
 import { useToast } from '../../components/ui/ToastContext.js';
-import { SHOW_CURING_HOURS } from '../../variant.js';
 
 const NO_ITEMS = [];
 
@@ -87,14 +86,6 @@ export default function LayersAdminPage() {
       ),
     },
   ];
-  if (SHOW_CURING_HOURS) {
-    columns.push({
-      key: 'curingHours',
-      header: 'Curing hours',
-      align: 'right',
-      render: (layer) => layer.curingHours ?? '–',
-    });
-  }
   return (
     <>
       <PageHeader

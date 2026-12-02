@@ -9,6 +9,7 @@ import { Select, Textarea } from '../../../components/ui/inputs.jsx';
 import { formatChainage } from '../../../lib/chainage.js';
 import { usePackage } from '../../../packages/PackageContext.js';
 import { findMissing, isStretchError, toFieldErrors } from './formErrors.js';
+import StretchCheck from './StretchCheck.jsx';
 import StretchRefusal from './StretchRefusal.jsx';
 import UnsavedChanges from './UnsavedChanges.jsx';
 
@@ -81,17 +82,19 @@ function TargetFields({ values, errors, isFixed, onChange }) {
  *     description: string,
  *   },
  *   initialError?: object | null,
+ *   rfiId?: number,
  *   isTargetFixed?: boolean,
  *   isDirty?: boolean,
  *   canSave?: boolean,
  *   onSave: (input: object, submit: boolean) => Promise<() => void>,
  *   children?: import('react').ReactNode,
- * }} props isDirty and canSave tell about the children, for example chosen files. onSave returns
+ * }} props rfiId of the draft being edited. isDirty and canSave tell about the children, for example chosen files. onSave returns
  *   what to do when the form may be left, usually the navigation.
  */
 export default function RfiForm({
   initial,
   initialError = null,
+  rfiId,
   isTargetFixed = false,
   isDirty = false,
   canSave = true,
@@ -163,8 +166,10 @@ export default function RfiForm({
             errors={{ from: fieldErrors.chFrom, to: fieldErrors.chTo }}
             onChange={({ from, to }) => change({ chFrom: from, chTo: to })}
           />
-          {isStretchError(error) && (
+          {isStretchError(error) ? (
             <StretchRefusal error={error} range={{ from: values.chFrom, to: values.chTo }} />
+          ) : (
+            <StretchCheck values={values} rfiId={rfiId} />
           )}
           <Field
             label="Description"

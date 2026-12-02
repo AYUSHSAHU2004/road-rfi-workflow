@@ -266,7 +266,7 @@ describe('skipping steps', () => {
       'Cannot move an RFI from SCHEDULED to SCHEDULED. Allowed next: INSPECTED.',
     ],
     ['schedule', 'DRAFT', 'Cannot move an RFI from DRAFT to SCHEDULED. Allowed next: SUBMITTED.'],
-    ['reject', 'APPROVED', 'Cannot move an RFI from APPROVED to REJECTED. APPROVED is final.'],
+    ['reject', 'APPROVED', 'Cannot move an RFI from APPROVED to REJECTED. Allowed next: REVOKED.'],
     ['approve', 'REJECTED', 'Cannot move an RFI from REJECTED to APPROVED. REJECTED is final.'],
   ])('%s of a %s RFI is refused', async (action, status, message) => {
     const rfi = await make(status);
@@ -554,9 +554,10 @@ describe('allowedActions', () => {
     ['SUBMITTED', [], ['schedule'], ['schedule']],
     ['SCHEDULED', [], ['inspect'], []],
     ['INSPECTED', [], ['approve', 'reject', 'partialApprove'], []],
-    ['APPROVED', [], [], []],
+    // Variant B: any engineer of the package may revoke an approval.
+    ['APPROVED', [], ['revoke'], ['revoke']],
     ['REJECTED', ['resubmit'], [], []],
-    ['PARTLY_APPROVED', [], [], []],
+    ['PARTLY_APPROVED', [], ['revoke'], ['revoke']],
   ];
 
   test.each(EXPECTED)('%s', async (status, forContractor, forAssigned, forOtherEngineer) => {

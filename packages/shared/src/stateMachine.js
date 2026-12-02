@@ -1,6 +1,7 @@
 import { APPROVED_STATUSES, LIVE_STATUSES, RFI_STATUS, ROLES } from './constants.js';
 
-const { DRAFT, SUBMITTED, SCHEDULED, INSPECTED, APPROVED, REJECTED, PARTLY_APPROVED } = RFI_STATUS;
+const { DRAFT, SUBMITTED, SCHEDULED, INSPECTED, APPROVED, REJECTED, PARTLY_APPROVED, REVOKED } =
+  RFI_STATUS;
 const { CONTRACTOR, ENGINEER } = ROLES;
 
 /** Action names that do not read well in a message as they are. */
@@ -23,9 +24,11 @@ export const TRANSITIONS = Object.freeze({
     { to: REJECTED, role: ENGINEER, action: 'reject' },
     { to: PARTLY_APPROVED, role: ENGINEER, action: 'partialApprove' },
   ),
-  [APPROVED]: edges(),
+  // Variant B: a failed lab test takes an approval back.
+  [APPROVED]: edges({ to: REVOKED, role: ENGINEER, action: 'revoke' }),
   [REJECTED]: edges(),
-  [PARTLY_APPROVED]: edges(),
+  [PARTLY_APPROVED]: edges({ to: REVOKED, role: ENGINEER, action: 'revoke' }),
+  [REVOKED]: edges(),
 });
 
 const isKnown = (status) => Object.hasOwn(TRANSITIONS, status);

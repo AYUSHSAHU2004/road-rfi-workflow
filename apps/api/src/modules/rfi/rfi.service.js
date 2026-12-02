@@ -6,6 +6,9 @@ import { db } from '../../db/knex.js';
 import { listAudit, record, recordChanges } from '../audit/audit.service.js';
 import { deleteAllOfRfi } from '../attachments/attachments.service.js';
 import { removeFiles } from '../attachments/storage.js';
+import { assertNotAtRisk, clearSupportedRfis } from '../variant/atRisk.js';
+import { validateSubmission } from '../variant/submission.js';
+import { isVariantEnabled } from '../variant/variantSettings.js';
 import { getLayerByCode } from '../layers/layers.service.js';
 import { findPackageById } from '../packages/packages.repo.js';
 import { nextRevisionNo, nextRfiNo } from './numbering.js';
@@ -15,8 +18,6 @@ import { toDto, toShortDto } from './rfi.mapper.js';
 import * as repo from './rfi.repo.js';
 import { RANGE_MESSAGE } from './rfi.schemas.js';
 import { assertAssigned } from './rules/assignmentRule.js';
-import { checkLayerBelowApproved } from './rules/layerRule.js';
-import { checkNoOverlap } from './rules/overlapRule.js';
 import { assertVersion, staleError } from './rules/staleRule.js';
 import { assertTransition } from './rules/transitionRule.js';
 
@@ -172,12 +173,18 @@ export async function applyTransition(trx, change) {
   return toDto(await repo.findById(trx, rfi.id));
 }
 
-/** Throws unless the layer below is approved and no live RFI overlaps the stretch. */
-async function checkStretch(trx, row) {
-  const stretch = { packageId: row.package_id, from: row.ch_from, to: row.ch_to };
-  await checkLayerBelowApproved(trx, { ...stretch, layer: { seq: row.layer_seq } });
-  await repo.lockSubmits(trx, { packageId: row.package_id, layerId: row.layer_id });
-  await checkNoOverlap(trx, { ...stretch, layerId: row.layer_id, excludeId: row.id });
+/** Throws unless the stretch may be submitted: layer below, minimum length (variant D), overlaps. */
+function checkStretch(trx, row) {
+  const submission = {
+    packageId: row.package_id,
+    layerId: row.layer_id,
+    layerSeq: row.layer_seq,
+    from: row.ch_from,
+    to: row.ch_to,
+    excludeId: row.id,
+    parentRfiId: row.parent_rfi_id,
+  };
+  return validateSubmission(trx, submission, { lock: true });
 }
 
 /** Takes a number for a first submit; a revision keeps the one it has. */
@@ -211,14 +218,26 @@ export function submit(user, id, requestId) {
   });
 }
 
-/** Runs one engineer action in a transaction. */
-function act(user, id, requestId, { extraChecks, ...change }) {
+/** Runs one engineer action in a transaction; afterwards, if given, more work in the same one. */
+function act(user, id, requestId, { extraChecks, afterwards, ...change }) {
   return db.transaction(async (trx) => {
     const rfi = await findVisible(trx, user, id);
     const checks = () => extraChecks(rfi);
-    return applyTransition(trx, { ...change, user, requestId, rfi, extraChecks: checks });
+    const dto = await applyTransition(trx, {
+      ...change,
+      user,
+      requestId,
+      rfi,
+      extraChecks: checks,
+    });
+    await afterwards?.(trx, rfi);
+    return dto;
   });
 }
+
+/** Variant B: after an approval, work above that is supported again is no longer at risk. */
+const clearAbove = (user, requestId) => (trx, rfi) =>
+  clearSupportedRfis(trx, { packageId: rfi.package_id, layerSeq: rfi.layer_seq, user, requestId });
 
 /** Throws 400 when a visit is planned in the past; a few minutes are tolerated. */
 function assertNotInPast(scheduledAt) {
@@ -253,7 +272,11 @@ export function approve(user, id, { version, remarks }, requestId) {
     to: RFI_STATUS.APPROVED,
     expectedVersion: version,
     patch: { decided_at: clock.now(), decided_by: user.id, decision_remarks: remarks },
-    extraChecks: (rfi) => assertAssigned(user, rfi),
+    extraChecks: (rfi) => {
+      assertAssigned(user, rfi);
+      assertNotAtRisk(rfi);
+    },
+    afterwards: clearAbove(user, requestId),
   });
 }
 
@@ -324,7 +347,9 @@ export async function get(user, id) {
     ...toDto(row),
     revisionChain: chain.map(toShortDto),
     parent,
-    allowedActions: listAllowedActions(user, row, chain),
+    allowedActions: listAllowedActions(user, row, chain, {
+      canRevoke: await isVariantEnabled(db, 'B'),
+    }),
   };
 }
 

@@ -93,6 +93,7 @@ describe('login', () => {
         'Users',
         'Packages',
         'Layers',
+        'Variants',
         'Audit log',
         'Dashboard',
         'Strip view',

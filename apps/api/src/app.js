@@ -16,6 +16,7 @@ import { lookupRoutes } from './modules/lookups/lookups.routes.js';
 import { planRoutes } from './modules/plans/plans.routes.js';
 import { progressRoutes } from './modules/progress/progress.routes.js';
 import { rfiRoutes } from './modules/rfi/rfi.routes.js';
+import { variantRoutes } from './modules/variant/variant.routes.js';
 import { meRoutes } from './modules/users/users.routes.js';
 
 /** nginx (or the Vite proxy) is the one proxy in front of the API; needed for req.ip. */
@@ -31,6 +32,7 @@ function createApiRouter() {
   // login check twice.
   router.use(attachmentRoutes);
   router.use(lookupRoutes);
+  router.use(variantRoutes);
   router.use('/rfis', rfiRoutes);
   router.use('/packages', progressRoutes);
   router.use('/plans', planRoutes);
