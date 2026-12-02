@@ -25,6 +25,10 @@ const fillLogin = (email, password) => {
   fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
 };
 
+// The dashboard is split off and loads Recharts; under a full parallel run that takes longer than
+// a test waits, so it is loaded once before the tests.
+beforeAll(() => import('../src/pages/dashboard/DashboardPage.jsx'), 60_000);
+
 afterEach(() => {
   tokenStore.clear();
   vi.unstubAllGlobals();

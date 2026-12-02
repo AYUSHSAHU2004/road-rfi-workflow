@@ -106,3 +106,7 @@
 104. A layer badge is green when on track or ahead, amber up to 15 days behind and red after that. A layer with more done than its whole plan shows "Plan done", one without a plan "No plan".
 105. The chart first shows the layer most behind; cumulative values stand at the end of each month, and the actual line ends on the "as on" day.
 106. "Show all layers" draws all six charts on one km scale, so that their heights compare.
+107. The strip legend adds up the km of every layer in the visible window, per status.
+108. "Raise RFI here" is offered only where the layer below is approved, one button per approved part, and only to contractors; the bottom layer can start anywhere. The API checks it again on submit.
+109. The PNG export always shows the whole package, whatever the zoom, with the highlight left out.
+110. The strip view shows the package of the switcher, for all roles.

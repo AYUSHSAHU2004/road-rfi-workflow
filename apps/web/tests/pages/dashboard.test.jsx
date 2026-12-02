@@ -78,6 +78,10 @@ const card = (code) => screen.getByRole('article', { name: new RegExp(`^${code}`
 const callsTo = (fetchMock, path) =>
   fetchMock.mock.calls.map(([url]) => url).filter((url) => url.includes(path));
 
+// The dashboard is split off and loads Recharts; under a full parallel run that takes longer than
+// a test waits, so it is loaded once before the tests.
+beforeAll(() => import('../../src/pages/dashboard/DashboardPage.jsx'), 60_000);
+
 afterEach(() => {
   tokenStore.clear();
   vi.unstubAllGlobals();

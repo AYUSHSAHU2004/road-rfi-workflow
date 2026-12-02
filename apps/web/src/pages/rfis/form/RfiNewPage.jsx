@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { rfiKeys } from '../../../api/hooks/useRfis.js';
 import { createDraft, submitRfi, uploadFiles } from '../../../api/rfis.js';
 import FilePicker from '../../../components/files/FilePicker.jsx';
@@ -9,20 +9,32 @@ import EmptyState from '../../../components/ui/EmptyState.jsx';
 import PageHeader from '../../../components/ui/PageHeader.jsx';
 import Spinner from '../../../components/ui/Spinner.jsx';
 import { useToast } from '../../../components/ui/ToastContext.js';
+import { isValidChainage, parseChainage } from '../../../lib/chainage.js';
 import { findFileErrors } from '../../../lib/files.js';
 import { usePackage } from '../../../packages/PackageContext.js';
 import RfiForm from './RfiForm.jsx';
+
+const readChainage = (text) => (text && isValidChainage(text) ? parseChainage(text) : null);
+
+/** Layer and stretch given in the address, for example by the strip view; empty when not given. */
+function usePrefill() {
+  const [params] = useSearchParams();
+  return {
+    layerCode: params.get('layer') ?? '',
+    chFrom: readChainage(params.get('from')),
+    chTo: readChainage(params.get('to')),
+  };
+}
 
 /** What of an error can travel to the edit page. */
 const toPlainError = ({ code, message, details }) => ({ code, message, details });
 
 function NewRfi({ pkg }) {
+  const prefill = usePrefill();
   // Stays the same when the switcher changes, so that a started form keeps its package.
   const [initial] = useState({
     packageId: String(pkg.id),
-    layerCode: '',
-    chFrom: null,
-    chTo: null,
+    ...prefill,
     description: '',
   });
   const [files, setFiles] = useState([]);

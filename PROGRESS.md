@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 21
+- **Current phase:** 22
 - **Last updated:** 2026-12-02
-- **Next step:** Phase 21 — Strip view
+- **Next step:** Phase 22 — Stuck stretches, plan upload, admin, audit log
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -47,7 +47,7 @@
 - [x] Phase 18 — Contractor screens
 - [x] Phase 19 — Engineer screens and decisions
 - [x] Phase 20 — PM dashboard + planned vs actual
-- [ ] Phase 21 — Strip view
+- [x] Phase 21 — Strip view
 - [ ] Phase 22 — Stuck stretches, plan upload, admin, audit log
 
 **Variant + finish**
@@ -865,6 +865,33 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
   - `formatKm` takes metres, `formatKmValue` takes km.
   - `toChartData`, `dayPosition` and `maxKm` (`lib/chartData.js`) are pure and tested; charts only draw them.
   - jsdom has no ResizeObserver; `tests/setup.js` adds a stand-in, so chart pages render in tests (the charts themselves stay empty there).
+
+### Phase 21 — Strip view
+
+- **Status:** done
+- **Date:** 2026-12-02
+- **Built:** the whole road of a package on one picture, layers down and chainage across, coloured by status; a segment opens its RFIs, and contractors can raise an RFI where the layer below is approved. Export as PNG.
+- **Component API** (`src/components/strip/`):
+  - `<StripView layers bounds highlight onSelect />` — `layers` as `GET /packages/:id/strip` gives them (build order), `bounds = { from, to }` of the package in metres, `highlight` a strip status or null (others faded to 15 %), `onSelect(layerCode, segment)` on click or Enter/Space. Draws BC on top and EMB at the bottom; layer codes in a column on the left that does not scroll; zoom buttons, a window slider (5 km and 1 km), "Showing 10+000 – 11+000", and a legend with km per status in the visible window over all layers. Hover and focus show the tooltip "GSB · 10+000 – 10+500 · APPROVED · 500 m · 1 RFI".
+  - `<StripSvg rows scale width ticks every highlight labelWidth interactive />` — pure SVG drawing, memoised; also used for the export. Segments are `rect`s with white 1 px separators; with `interactive` they are focusable buttons with the tooltip as name and `data-row`/`data-segment`. Hover state lives in `StripTooltip` (its own state, set through a ref), so hovering never re-renders the strip.
+  - `<SegmentPanel pkg layers layerCode segment canRaise onClose />` — drawer on the right: "GSB · 10+000 – 10+500", status chip, length, RFIs from `GET /packages/:id/strip/rfis` (number as link, status, range, decided date, engineer; newest first). For NOT_STARTED: where the layer below is approved inside the stretch (`approvedBelow`), each part with "Raise RFI here" for contractors, which opens `/rfis/new?pkg=&layer=&from=&to=` prefilled. Esc and × close it.
+  - `stripScale.js` (pure): `ZOOM_LEVELS`, `contentWidth`, `makeScale` (with `invert`), `makeTicks`, `labelEvery`, `windowAt`, `lengthByStatus`.
+  - `exportPng.jsx`: `buildExportSvg` (title, layer codes, 1 km ticks, legend; 1600 px wide), `svgToPng` (canvas at 2x), `exportStripPng` -> "PKG-1-strip-2026-12-02.png". Loaded on the first click of "Export PNG", because it needs React's server renderer.
+- **Zoom levels:** whole package (1 km ticks), 5 km window (500 m ticks), 1 km window (100 m ticks). One window fills the visible width; the rest scrolls sideways. Tick labels are thinned so that they are at least 56 px apart.
+- **Status style map:** `src/components/strip/stripStatus.js` (`STRIP_STYLES`: label, fill colour, legend and chip classes). Add a status of a variant (for example AT_RISK) there; an unknown status is drawn grey with its own name until then.
+- **Page** (`/strip`, all roles): package from the switcher, "Highlight" (one status), "Export PNG".
+- **New RFI form:** takes `?layer=WMM&from=10+700&to=11+000` as its start values.
+- **API endpoints added:** none. **DB changes:** none.
+- **Tests:** 405 web tests (41 new), 992 unit tests in all (API 136, web 405, shared 451) — `npm test`; 668 integration tests unchanged — `npm run test:e2e`. Also in a `node:20` container (400 web tests there; the last 5 were added after it). 30 deliberate mistakes (copy outside OneDrive): 27 caught; the other three (legend sum at the window edge, the red colour, the 2x canvas) led to new tests and are caught now. Checked in a browser with Docker as PM and contractor, also at phone width.
+- **How to verify manually:** with Docker and the seed data: `/strip` of PKG-1, zoom "1 km", window to 9+900: GSB is green 10+000 to 10+500, grey 10+500 to 10+700, green 10+700 to 11+000. After the Phase 19 flow (WMM 10+000 to 10+500, partly approved to 10+300), WMM is green 10+000 to 10+300 and red 10+300 to 10+500; clicking the red part lists PKG-1/WMM/0001/R1. As contractor1, click WMM 10+500 to 20+000: "GSB is approved on: 10+700 – 11+000" -> "Raise RFI here" opens the form with WMM 10+700 to 11+000. "Export PNG" downloads PKG-1-strip-<today>.png (3200 x 720).
+- **Known UI issues:**
+  - The first and last tick label can be cut at the edge of a zoomed window.
+  - The panel covers the right part of the top bar while it is open.
+  - An error during rendering still shows React Router's default error page; there is no error page of our own yet.
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - jsdom does not scroll or measure: StripView uses 960 px when the width is unknown, and tests set `scrollLeft` by hand. A bug only seen in the browser (scrolling gave fractional metres and crashed `formatChainage`) is now covered by a test.
+  - `App.test.jsx` and `dashboard.test.jsx` load the dashboard in `beforeAll`, because the split-off code with Recharts takes longer than a test waits during a full parallel run.
 
 ---
 
