@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 20
+- **Current phase:** 21
 - **Last updated:** 2026-12-02
-- **Next step:** Phase 20 — PM dashboard + planned vs actual
+- **Next step:** Phase 21 — Strip view
 - **Blockers:** none
 - **Variant assigned by Rodic:** _(fill in: A / B / C / D)_
 
@@ -46,7 +46,7 @@
 - [x] Phase 17 — Auth, layout, shared components
 - [x] Phase 18 — Contractor screens
 - [x] Phase 19 — Engineer screens and decisions
-- [ ] Phase 20 — PM dashboard + planned vs actual
+- [x] Phase 20 — PM dashboard + planned vs actual
 - [ ] Phase 21 — Strip view
 - [ ] Phase 22 — Stuck stretches, plan upload, admin, audit log
 
@@ -157,7 +157,7 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 | GET | /packages/:id/progress?asOn= | all | km done per layer | 14 |
 | GET | /packages/:id/strip | all | segments with status per layer | 14 |
 | GET | /packages/:id/strip/rfis?layer=&from=&to= | all | RFIs on a stretch | 14 |
-| GET | /packages/:id/planned-vs-actual | PM, ADMIN, ENGINEER | monthly curve and days behind per layer | 15 |
+| GET | /packages/:id/planned-vs-actual?asOn= | PM, ADMIN, ENGINEER | monthly curve and days behind per layer, as on a day (default today) | 15, 20 |
 | GET | /packages/:id/stuck | PM, ADMIN, ENGINEER | idle stretches and waiting RFIs | 15 |
 | GET | /packages/:id/summary | PM, ADMIN, ENGINEER | open by status, overdue, rejected, approved this week | 16 |
 | GET | /plans?packageId=&month= | PM, ADMIN, ENGINEER | plan values for the grid | 15 |
@@ -833,6 +833,38 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
   - A dialog's `onSubmit` returns the request, or nothing when the dialog shows a problem of its own.
   - Tests: `tests/pages/engineerActions.test.jsx` and `queue.test.jsx`; jsdom has no PointerEvent, `tests/setup.js` adds a stand-in.
   - Dev machine: run the integration tests with `TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1` (see Open issues).
+
+### Phase 20 — PM dashboard + planned vs actual
+
+- **Status:** done
+- **Date:** 2026-12-02
+- **Built:** the dashboard of a package for PM and admin: km done per layer against the plan, RFIs that need attention, and planned vs actual charts, all as on a chosen day.
+- **Dashboard sections** (`/dashboard`, `src/pages/dashboard/`):
+  - Header: "Dashboard", package code and name, "Updated <IST time>" (when the figures were loaded), an "As on" date picker (default today, no later day; `?asOn=YYYY-MM-DD` in the address, left out for today) with a "Today" button.
+  - Six layer cards, EMB to BC, one row from 1280 px (three per row on tablets, two on phones): km done ("3.250 km"), % of the package with a thin bar, a badge with text ("On track", "4 days ahead", "21 days behind", "Plan done", "No plan"; green when on track or ahead, amber 1 to 15 days behind, red over 15), "Planned to date: 4.100 km".
+  - Four tiles, right now (not as on the day): open RFIs (to the RFI list filtered by open statuses), overdue over 48 h (to /stuck), rejected awaiting resubmission (to the list of rejected ones, those that need action first), approved this week.
+  - Planned vs actual: layer tabs (the layer most behind first) and one chart, or "Show all layers": six small charts on one km scale. Skeletons while loading; "No plan yet — upload one" with a link to /plans when no layer has a plan.
+- **Chart behaviour** (Recharts, `PlanChart.jsx`, data from `lib/chartData.js`): x = months, month i from i to i+1, cumulative values at the end of each month, a start at 0 and a point on the "as on" day; planned = dashed slate line, actual = solid brand line that ends on the day (later months only planned), a dotted vertical line at the day with its date; tooltip with planned, actual and the gap ("0.500 km behind plan"); a legend that names dashed and solid; a text summary for screen readers.
+- **Formatting:** km with 3 decimals (`formatKmValue`), percentages with 1, dates in IST.
+- **API change:** `GET /packages/:id/planned-vs-actual?asOn=YYYY-MM-DD` (optional, at most today, else 400 `AS_ON_IN_FUTURE`): approvals until the end of that IST day; days behind and planned to date for that day; the months stay the same. The answer has `asOn` next to `today`. No new endpoint.
+- **Bundle:** the dashboard is loaded when first opened (`React.lazy`), because Recharts is large: main bundle 366 kB, dashboard 445 kB.
+- **Files added / changed:**
+  - `apps/web/src`: `pages/dashboard/{DashboardPage,LayerCard,PlanBadge,SummaryTiles,PlanChart,PlanSection}.jsx`, `api/hooks/useDashboard.js`, `lib/{planStatus,chartData}.js`, `lib/format.js` (`formatKmValue`), `App.jsx` (lazy page, Suspense)
+  - `apps/api/src/modules/progress`: `plannedVsActual.service.js`, `progress.{routes,controller}.js`
+  - Tests: `apps/web/tests/pages/{dashboard,planSection}.test.jsx`, `apps/web/tests/lib/{planStatus,chartData}.test.js`, `apps/web/tests/{setup.js,App.test.jsx}`, `apps/api/tests/integration/management.test.js`
+- **DB changes (migrations):** none
+- **Tests:** 364 web tests (37 new), 951 unit tests in all (API 136, web 364, shared 451) — `npm test`; 668 integration tests (6 new) — `npm run test:e2e`. Also in a `node:20` container (the integration tests and the final web tests in separate runs). 22 deliberate mistakes (copy outside OneDrive): 20 caught; of the other two, one was dead code in `maxKm` (removed) and one led to a test of the shared scale, both now caught. Checked in a browser with Docker as pm@demo.com, also at phone width.
+- **How to verify manually:** with Docker and the seed data as pm@demo.com, `/dashboard`: PKG-1 shows EMB 12.000 km On track, SG 12.000 km 40 days ahead, GSB 5.100 km 60 days behind (red), 6 open, 3 overdue, 2 rejected; the same as `GET /packages/1/progress` and `/planned-vs-actual`. As on two months earlier (for example 2026-10-02): EMB 8, SG 6, GSB 2 km. PKG-2: GSB 32 days behind, BC 42 days ahead. (Checked on 2026-12-02; the days change with the date.)
+- **Known UI issues:**
+  - The summary tiles are always "right now"; the API has no "as on" for them.
+  - PKG-1 shows WMM, DBM and BC "On track" with 0 km, because their plans start next month; BC "ahead" is on PKG-2.
+  - The tests wait up to 15 s for an element, because the first test that opens the dashboard also loads its split-off code.
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - Strip view (Phase 21) can be split off the same way: `lazy(() => import(...))` in `App.jsx`; the routes are wrapped in Suspense.
+  - `formatKm` takes metres, `formatKmValue` takes km.
+  - `toChartData`, `dayPosition` and `maxKm` (`lib/chartData.js`) are pure and tested; charts only draw them.
+  - jsdom has no ResizeObserver; `tests/setup.js` adds a stand-in, so chart pages render in tests (the charts themselves stay empty there).
 
 ---
 

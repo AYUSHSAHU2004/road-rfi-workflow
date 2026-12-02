@@ -22,6 +22,12 @@ export function formatAge(iso, now = new Date()) {
 }
 
 /**
+ * Formats kilometres with three decimals, for example "3.250 km".
+ * @param {number} km
+ */
+export const formatKmValue = (km) => formatKm(Math.round(km * METRES_PER_KM));
+
+/**
  * Formats metres as kilometres, for example "0.300 km".
  * @param {number} metres
  */

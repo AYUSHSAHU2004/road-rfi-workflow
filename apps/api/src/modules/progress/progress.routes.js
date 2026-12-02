@@ -20,7 +20,7 @@ progressRoutes.get('/:id/strip/rfis', withId(stripRfisQuerySchema), controller.l
 progressRoutes.get(
   '/:id/planned-vs-actual',
   managementOnly,
-  withId(),
+  withId(progressQuerySchema),
   controller.getPlannedVsActual,
 );
 progressRoutes.get('/:id/stuck', managementOnly, withId(), controller.getStuck);

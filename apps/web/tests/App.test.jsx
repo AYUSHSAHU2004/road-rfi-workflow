@@ -200,7 +200,7 @@ describe('end of the session', () => {
     };
     mockApi(answers);
     renderApp('/dashboard');
-    expect(await screen.findByText('PKG-1')).toBeInTheDocument();
+    expect((await screen.findAllByText('PKG-1')).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
     await screen.findByLabelText('Email');
 

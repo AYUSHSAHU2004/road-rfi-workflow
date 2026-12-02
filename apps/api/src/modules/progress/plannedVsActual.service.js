@@ -1,5 +1,6 @@
-import { endOfMonthIST, monthOf, toDateIST, totalLength } from '@rfi/shared';
+import { endOfDayIST, endOfMonthIST, monthOf, toDateIST, totalLength } from '@rfi/shared';
 import { clock } from '../../common/clock.js';
+import { badRequest } from '../../common/errors.js';
 import { assertPackageVisible } from '../../common/scope.js';
 import { db } from '../../db/knex.js';
 import { listLayers } from '../layers/layers.repo.js';
@@ -46,21 +47,26 @@ function compareLayer({ layer, months, planRows, approvals, today }) {
 }
 
 /**
- * Compares every layer of a package with its monthly plan. All layers have the same months.
+ * Compares every layer of a package with its monthly plan as on a day: only approvals until its
+ * end count, and the plan is compared with that day. All layers have the same months, which do
+ * not depend on the day.
  * @param {import('knex').Knex} trx
- * @param {{ packageId: number }} query
+ * @param {{ packageId: number, asOn?: string }} query asOn is an IST day not after today; default
+ *   today
  */
-export async function plannedVsActual(trx, { packageId }) {
+export async function plannedVsActual(trx, { packageId, asOn }) {
   const now = clock.now();
-  const today = toDateIST(now);
+  const currentDay = toDateIST(now);
+  const today = asOn ?? currentDay;
+  const decidedBy = today === currentDay ? now : new Date(endOfDayIST(today).getTime() - 1);
   const layers = await listLayers(trx);
   const plans = await listPlansOfPackage(trx, packageId);
-  const approvals = await findApprovedRanges(trx, { packageId, decidedBy: now });
+  const approvals = await findApprovedRanges(trx, { packageId, decidedBy });
 
   const months = listChartMonths({
     planMonths: plans.map((plan) => monthOf(plan.month)),
     approvalMonths: approvals.map((approval) => monthOf(toDateIST(approval.decidedAt))),
-    currentMonth: monthOf(today),
+    currentMonth: monthOf(currentDay),
   });
   const ofLayer = (rows, { id }) => rows.filter((row) => row.layerId === id);
   return layers.map((layer) =>
@@ -74,9 +80,22 @@ export async function plannedVsActual(trx, { packageId }) {
   );
 }
 
-/** Returns planned vs actual of a package the user may see. */
-export async function getPlannedVsActual(user, packageId) {
+/**
+ * Returns planned vs actual of a package the user may see, as on a day.
+ * @param {object} user req.user
+ * @param {number} packageId
+ * @param {{ asOn?: string }} query asOn is an IST day, at most today
+ * @returns {Promise<{ packageId: number, today: string, asOn: string, layers: object[] }>}
+ */
+export async function getPlannedVsActual(user, packageId, { asOn } = {}) {
   await assertPackageVisible(user, packageId);
   const today = toDateIST(clock.now());
-  return { packageId, today, layers: await plannedVsActual(db, { packageId }) };
+  if (asOn > today) throw badRequest('AS_ON_IN_FUTURE', `asOn cannot be after today (${today})`);
+  const day = asOn ?? today;
+  return {
+    packageId,
+    today,
+    asOn: day,
+    layers: await plannedVsActual(db, { packageId, asOn: day }),
+  };
 }

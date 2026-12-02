@@ -134,7 +134,7 @@ describe('planned vs actual', () => {
       expect(layer.points.map(({ month }) => month)).toEqual(months);
     }
     expect(body.layers.map(({ layer }) => layer.code)).toEqual(LAYERS.map(({ code }) => code));
-    expect(body).toMatchObject({ packageId: pkg.id, today: '2026-06-15' });
+    expect(body).toMatchObject({ packageId: pkg.id, today: '2026-06-15', asOn: '2026-06-15' });
   });
 
   test.each([
@@ -168,6 +168,52 @@ describe('planned vs actual', () => {
     const { body } = await get('planned-vs-actual', pm);
     expect(body.today).toBe('2026-06-16');
     expect(body.layers[0].todayPlannedKm).toBe(1.6);
+  });
+});
+
+describe('planned vs actual as on a day', () => {
+  beforeEach(async () => {
+    await plan('EMB', { '2026-04': 3, '2026-05': 3, '2026-06': 3 });
+    await approve('EMB', '0+000', '2+000', '2026-04-20T06:00:00Z');
+    await approve('EMB', '2+000', '5+000', '2026-05-31T18:29:59.999Z');
+    await approve('EMB', '5+000', '9+000', '2026-06-10T06:00:00Z');
+  });
+  const emb = async (query) => {
+    const { body } = await get(`planned-vs-actual?asOn=${query}`);
+    return { ...body, emb: body.layers[0] };
+  };
+
+  test('counts approvals until the end of the day and compares with the plan of that day', async () => {
+    const { today, asOn, emb: layer } = await emb('2026-05-31');
+    expect([today, asOn]).toEqual(['2026-06-15', '2026-05-31']);
+    // 3 km in April and 3 km in May: 6 km planned by 31 May, 5 km approved.
+    expect(layer).toMatchObject({ todayPlannedKm: 6, todayActualKm: 5, status: 'BEHIND' });
+    // The plan reaches 5 km on 21 May: 3 km in April, then 3 km spread over the 31 days of May.
+    expect(layer.daysBehind).toBe(10);
+  });
+
+  test('keeps the months but has no actual after the month of the day', async () => {
+    const { emb: layer } = await emb('2026-05-20');
+    expect(layer.points.map((p) => [p.month, p.plannedCumKm, p.actualCumKm])).toEqual([
+      ['2026-04', 3, 2],
+      ['2026-05', 6, 2],
+      ['2026-06', 9, null],
+    ]);
+  });
+
+  test('today is the same as no day', async () => {
+    const withDay = (await get('planned-vs-actual?asOn=2026-06-15')).body;
+    const without = (await get('planned-vs-actual')).body;
+    expect(withDay).toEqual(without);
+    expect(withDay.layers[0].todayActualKm).toBe(9);
+  });
+
+  test.each([
+    ['2026-06-16', 400, 'AS_ON_IN_FUTURE'],
+    ['2026-02-30', 400, 'VALIDATION_ERROR'],
+    ['yesterday', 400, 'VALIDATION_ERROR'],
+  ])('asOn=%s is refused', async (day, status, code) => {
+    expect(errorOf(await get(`planned-vs-actual?asOn=${day}`))).toEqual([status, code]);
   });
 });
 

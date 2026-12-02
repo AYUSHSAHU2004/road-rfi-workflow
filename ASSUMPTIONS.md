@@ -102,3 +102,7 @@
 100. A change that came too late (409), one of an RFI assigned to someone else (403) and one of an RFI that is gone (404) close the dialog; the page shows the message and loads the RFI and the queue again. Other errors stay in the dialog.
 101. The handles of a partial approval move in steps of 10 m; typed chainages may be any metre.
 102. The preview of a partial approval numbers the new revisions after the highest revision of the RFI number, as the API does.
+103. "As on" applies to the km done, the days behind and the planned km to date; the summary tiles are always right now. Days after today cannot be chosen.
+104. A layer badge is green when on track or ahead, amber up to 15 days behind and red after that. A layer with more done than its whole plan shows "Plan done", one without a plan "No plan".
+105. The chart first shows the layer most behind; cumulative values stand at the end of each month, and the actual line ends on the "as on" day.
+106. "Show all layers" draws all six charts on one km scale, so that their heights compare.

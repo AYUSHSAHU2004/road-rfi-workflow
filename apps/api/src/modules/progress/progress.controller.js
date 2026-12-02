@@ -21,7 +21,7 @@ export async function listStripRfis(req, res) {
 
 /** GET /packages/:id/planned-vs-actual */
 export async function getPlannedVsActual(req, res) {
-  res.json(await plannedVsActualService.getPlannedVsActual(req.user, req.params.id));
+  res.json(await plannedVsActualService.getPlannedVsActual(req.user, req.params.id, req.query));
 }
 
 /** GET /packages/:id/stuck */

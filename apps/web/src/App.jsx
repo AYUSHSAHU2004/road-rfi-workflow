@@ -1,7 +1,9 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext.js';
 import ProtectedRoute from './auth/ProtectedRoute.jsx';
 import AppLayout from './components/layout/AppLayout.jsx';
+import Spinner from './components/ui/Spinner.jsx';
 import Login from './pages/login/Login.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Placeholder from './pages/Placeholder.jsx';
@@ -12,6 +14,9 @@ import QueuePage from './pages/queue/QueuePage.jsx';
 import RfiListPage from './pages/rfis/list/RfiListPage.jsx';
 import { homePath, ROUTE_ROLES } from './routes.js';
 
+// Loaded when first opened, because the charts are large.
+const DashboardPage = lazy(() => import('./pages/dashboard/DashboardPage.jsx'));
+
 /** Pages by path. Placeholders are replaced as their phases are built. */
 const PAGES = {
   '/rfis': <RfiListPage />,
@@ -19,7 +24,7 @@ const PAGES = {
   '/rfis/:id': <RfiDetailPage />,
   '/rfis/:id/edit': <RfiEditPage />,
   '/queue': <QueuePage />,
-  '/dashboard': <Placeholder title="Dashboard" />,
+  '/dashboard': <DashboardPage />,
   '/strip': <Placeholder title="Strip view" />,
   '/stuck': <Placeholder title="Stuck stretches" />,
   '/plans': <Placeholder title="Monthly plan" />,
@@ -49,7 +54,11 @@ export default function App() {
             <Route
               key={path}
               path={path}
-              element={<ProtectedRoute roles={roles}>{PAGES[path]}</ProtectedRoute>}
+              element={
+                <ProtectedRoute roles={roles}>
+                  <Suspense fallback={<Spinner />}>{PAGES[path]}</Suspense>
+                </ProtectedRoute>
+              }
             />
           ))}
         </Route>
