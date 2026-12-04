@@ -11,7 +11,8 @@ engineers cannot both decide the same RFI — are enforced in the API **and** by
 
 ![Strip view of PKG-2](docs/images/strip-view.png)
 
-**Contents:** [Quick start](#quick-start) · [Panel scenario](#the-panel-scenario) ·
+**Contents:** [Quick start](#quick-start) · [Screenshots](#screenshots) ·
+[Panel scenario](#the-panel-scenario) ·
 [Architecture](#architecture) · [Data model](#data-model) · [Business rules](#business-rules) ·
 [Our variant](#our-variant-b--revoked-approval-plus-d--minimum-length) · [API](#api) ·
 [Security](#security) · [Testing](#testing) · [Stack](#stack-choice-and-why) ·
@@ -59,6 +60,21 @@ npm run format                   # Prettier
 
 **Reset demo data:** Admin → Audit log → *Reset demo* (type `RESET`), or from the shell
 `docker compose down -v && docker compose up`. Do it shortly before a demo so the dates are fresh.
+
+## Screenshots
+
+All taken from the running app with the demo data (1440 × 900).
+
+| | |
+| --- | --- |
+| ![New RFI refused live: GSB not approved on 10+500 to 10+700](docs/images/new-rfi-refused.png) | ![Partial approval dialog of PKG-1/WMM/0001](docs/images/partial-approve.png) |
+| **Contractor — new RFI.** WMM 10+000–11+000 is refused while typing: GSB below is missing on 10+500–10+700 (red in the mini strip). | **Engineer — partial approval.** 10+000–10+300 is approved; 10+300–10+500 goes back to the contractor as R1. |
+| ![Partly approved RFI with the new revision R1](docs/images/partly-approved.png) | ![Inspection queue of engineer1](docs/images/inspection-queue.png) |
+| **After the partial approval.** PKG-1/WMM/0001 is partly approved and the new revision is linked; the history shows every step. | **Engineer — inspection queue.** To schedule, scheduled and to decide; RFIs waiting over 48 h are marked overdue. |
+| ![PM dashboard of PKG-2](docs/images/dashboard.png) | ![Stuck stretches of PKG-1](docs/images/stuck-stretches.png) |
+| **Project manager — dashboard.** Km done and % per layer, days behind or ahead of the monthly plan, summary tiles and the planned vs actual chart. | **Stuck stretches.** Approved stretches idle for over 30 days with no RFI of the next layer, and RFIs waiting for inspection. |
+| ![RFI at risk after a revoked approval](docs/images/rfi-at-risk.png) | ![Strip view with a revoked GSB stretch and WMM at risk](docs/images/strip-at-risk.png) |
+| **Variant B — at risk.** GSB 4+000–5+000 was revoked after a failed lab test; the WMM on top is at risk and cannot be approved. | **Variant B — strip view.** The revoked GSB stretch is dark red, the WMM above it hatched. |
 
 ## The panel scenario
 

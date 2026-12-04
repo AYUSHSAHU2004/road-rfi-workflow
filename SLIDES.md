@@ -45,7 +45,7 @@ Content for 12 slides: title, 3–5 bullets, suggested visual. Screenshots are i
 - WMM 10+000–11+000 → 422 *"GSB not approved on 10+500 to 10+700"*; the form shows it live with a mini strip.
 - WMM 10+000–10+500 → accepted as PKG-1/WMM/0001.
 
-*Visual:* screenshot `refused-wmm.png` (yellow box + red gap in the mini strip).
+*Visual:* `docs/images/new-rfi-refused.png` (yellow box + red gap in the mini strip).
 
 ## 6. Partial approval and revisions
 
@@ -54,7 +54,7 @@ Content for 12 slides: title, 3–5 bullets, suggested visual. Screenshots are i
 - A middle part creates two revisions; one revision counter per RFI number.
 - Resubmitting creates a new row; decided rows never change → full history.
 
-*Visual:* screenshot `partial-approve.png` (range selector and the preview sentence).
+*Visual:* `docs/images/partial-approve.png` and `partly-approved.png`.
 
 ## 7. Concurrency
 
@@ -72,7 +72,7 @@ Content for 12 slides: title, 3–5 bullets, suggested visual. Screenshots are i
 - Dashboard: km and % per layer, plan badge (on track / x days behind), planned vs actual chart, summary tiles.
 - Stuck stretches: approved but idle > 30 days, RFIs waiting > 48 h.
 
-*Visual:* `strip-view.png` and `dashboard.png`.
+*Visual:* `docs/images/strip-view.png` and `dashboard.png`.
 
 ## 9. Our variant: B — Revoked approval (+ D — Minimum length)
 
@@ -81,7 +81,7 @@ Content for 12 slides: title, 3–5 bullets, suggested visual. Screenshots are i
 - When the layer is approved again, the risk clears bottom-up in the same transaction; past "as on" figures never change.
 - D (switch, off by default): RFIs ≥ 100 m unless they exactly fill a gap; checked live in the form.
 
-*Visual:* `revoke-at-risk.png` (revoke notice + hatched WMM on the strip).
+*Visual:* `docs/images/rfi-at-risk.png` and `strip-at-risk.png`.
 
 ## 10. Tests
 

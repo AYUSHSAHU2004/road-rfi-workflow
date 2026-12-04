@@ -10,7 +10,7 @@
 
 - **Current phase:** Complete — ready for submission
 - **Last updated:** 2026-12-04
-- **Next step:** take the screenshots listed in `docs/images/README.md`, push and check that CI is green (the README badge points to AYUSHSAHU2004/road-rfi-workflow)
+- **Next step:** push and check that CI is green; optionally take the two slide screenshots listed in `docs/images/README.md` (the README badge points to AYUSHSAHU2004/road-rfi-workflow)
 - **Blockers:** none
 - **Variant assigned by Rodic:** none was assigned; built **B — Revoked approval** (main, always on) and **D — Minimum length** (bonus, switch in Admin → Variants, off by default)
 
@@ -1005,7 +1005,7 @@ errors, the error shape and all error codes). Frontend changes must only use end
   - `ASSUMPTIONS.md`: 137 entries cleaned into 102, one line each, grouped by topic (chainage and time, users and access, drafts and submit, workflow and revisions, progress and dashboard, plans and stuck, attachments, admin/seeds/audit, variants, platform). Outdated entries were updated (strip statuses with AT_RISK and REVOKED, take-over by another engineer, database retry at startup, no curing hours) and duplicates merged; older log entries refer to the old numbers.
   - `docs/images/README.md`: the screenshots to take and their file names.
 - **Cleanup:** no TODO or FIXME left in code; `.env.example` matches every key of `config.js`; all root scripts are in the README (`dev`, `test`, `test:e2e`, `test:coverage`, `test:panel`, `lint`, `format`); "Open issues" lost the DEMO notes (now in DEMO.md) and the proposed assumptions (now in ASSUMPTIONS.md). `test:panel` now passes the file before `--reporters` (Jest read the path as a reporter; found in the Node 20 run of Phase 25).
-- **Screenshots:** `docs/images/strip-view.png` is made (the app's own PNG export of PKG-2, rendered at 2×). Still to take (`docs/images/`): `refused-wmm.png`, `partial-approve.png`, `two-engineers.png`, `dashboard.png`, `revoke-at-risk.png`, `panel-test.png` — see `docs/images/README.md`; they are used only in SLIDES.md.
+- **Screenshots:** made from the running demo app (headless Edge driven over the DevTools protocol by a scratch script, not part of the repo) and shown in the README "Screenshots" section: `strip-view.png` (PNG export), `new-rfi-refused.png`, `partial-approve.png`, `partly-approved.png`, `inspection-queue.png`, `dashboard.png`, `stuck-stretches.png`, `rfi-at-risk.png`, `strip-at-risk.png`. Still to take by hand, for the slides only: `two-engineers.png` and `panel-test.png` (see `docs/images/README.md`).
 - **Not checked here:** the Mermaid diagrams render on GitHub (no local renderer allowed); check the README on GitHub after the push.
 - **Final test counts:** 1143 unit tests (shared 518, API 144, web 481) and 763 API integration tests, all passing (Phase 25, also on Node 20 in Linux). Coverage: shared 100 %, API 99.7 % statements / 98.8 % branches (merged), web 97.3 % / 93.6 %.
 - **Left in "Open issues":** dev-machine notes (Windows Postgres on 5432, OneDrive placeholders, Docker IPv6), `npm audit` (26 moderate, dev-only), deployment notes (demo secrets, owner role, COOKIE_SECURE, demo reset), no virus scan of uploads, demo reset under heavy load, no own-password change, 15-minute access token after logout elsewhere, PHASE_PROMPTS.md missing.
