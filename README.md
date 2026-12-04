@@ -26,6 +26,8 @@ Needs Docker only — no `.env`, no Node on the host.
 docker compose up
 ```
 
+ DEMO VEDIO:  [[http://127.0.0.1:4000/api/v1/health](https://drive.google.com/file/d/1dvUdmjnHrzDwvqhrOYKXU9ASfWLDfA3X/view?usp=sharing)](https://drive.google.com/file/d/1dvUdmjnHrzDwvqhrOYKXU9ASfWLDfA3X/view?usp=sharing)
+
 | What | Where |
 | --- | --- |
 | Web app | http://localhost:3000 (on Windows with Docker IPv6 issues: http://127.0.0.1:3000) |
