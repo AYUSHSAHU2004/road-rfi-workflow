@@ -26,7 +26,7 @@ Needs Docker only — no `.env`, no Node on the host.
 docker compose up
 ```
 
- DEMO VEDIO:  [[http://127.0.0.1:4000/api/v1/health](https://drive.google.com/file/d/1dvUdmjnHrzDwvqhrOYKXU9ASfWLDfA3X/view?usp=sharing)](https://drive.google.com/file/d/1dvUdmjnHrzDwvqhrOYKXU9ASfWLDfA3X/view?usp=sharing)
+ DEMO VEDIO:  [(https://drive.google.com/file/d/1dvUdmjnHrzDwvqhrOYKXU9ASfWLDfA3X/view?usp=sharing)](https://drive.google.com/file/d/1dvUdmjnHrzDwvqhrOYKXU9ASfWLDfA3X/view?usp=sharing)
 
 | What | Where |
 | --- | --- |
