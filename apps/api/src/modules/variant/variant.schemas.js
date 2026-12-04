@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { chainageSchema } from '../../common/schemas.js';
+import { chainageSchema, MAX_CODE_LENGTH } from '../../common/schemas.js';
 
 const MAX_TEXT_LENGTH = 2000;
 const MIN_REASON_LENGTH = 5;
@@ -17,7 +17,7 @@ const orderedPart = [
 
 /** Variant B: body of POST /rfis/:id/revoke; without revokedFrom and revokedTo all is revoked. */
 export const revokeSchema = z
-  .object({
+  .strictObject({
     version: z.int().positive(),
     labTestRef: z.string().trim().min(1).max(MAX_LAB_TEST_LENGTH),
     reason: z.string().trim().min(MIN_REASON_LENGTH).max(MAX_TEXT_LENGTH),
@@ -29,15 +29,15 @@ export const revokeSchema = z
 
 /** Body of POST /rfis/check; rfiId is the draft being edited, if any. */
 export const checkSchema = z
-  .object({
+  .strictObject({
     packageId: z.int().positive(),
-    layerCode: z.string().trim().min(1),
+    layerCode: z.string().trim().min(1).max(MAX_CODE_LENGTH),
     chFrom: chainageSchema,
     chTo: chainageSchema,
     rfiId: z.int().positive().optional(),
   })
   .refine(({ chFrom, chTo }) => chFrom < chTo, { path: ['chTo'], message: 'must be after chFrom' });
 
-export const codeParamsSchema = z.object({ code: z.string().trim().min(1) });
+export const codeParamsSchema = z.object({ code: z.string().trim().min(1).max(MAX_CODE_LENGTH) });
 
-export const setVariantSchema = z.object({ enabled: z.boolean() });
+export const setVariantSchema = z.strictObject({ enabled: z.boolean() });

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../../common/auth.js';
-import { idParamsSchema } from '../../common/schemas.js';
+import { emptyBodySchema, idParamsSchema } from '../../common/schemas.js';
 import { validate } from '../../common/validate.js';
 import * as controller from './attachments.controller.js';
 import { receiveFiles } from './upload.js';
@@ -20,4 +20,4 @@ export const attachmentRoutes = Router();
 attachmentRoutes.get(RFI_PATH, ofRfi, controller.list);
 attachmentRoutes.post(RFI_PATH, ofRfi, controller.checkCanUpload, receiveFiles, controller.upload);
 attachmentRoutes.get(`${FILE_PATH}/download`, ofFile, controller.download);
-attachmentRoutes.delete(FILE_PATH, ofFile, controller.remove);
+attachmentRoutes.delete(FILE_PATH, ofFile, validate({ body: emptyBodySchema }), controller.remove);

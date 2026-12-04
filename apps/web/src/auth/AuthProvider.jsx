@@ -7,10 +7,12 @@ import { tokenStore } from '../api/tokenStore.js';
 import FullPageError from '../components/ui/FullPageError.jsx';
 import FullPageLoader from '../components/ui/FullPageLoader.jsx';
 import { AuthContext } from './AuthContext.js';
+import { announceLogout, onLogoutElsewhere } from './logoutChannel.js';
 
 const RESTORING = { status: 'restoring' };
 const ACTIVE = { status: 'active' };
 const NONE = { status: 'none', notice: null, hasLoggedOut: false };
+const LOGGED_OUT_ELSEWHERE = 'You logged out in another tab.';
 
 /** Restores the session from the refresh cookie. */
 async function restoreSession() {
@@ -48,6 +50,15 @@ export default function AuthProvider({ children }) {
 
   useEffect(() => onSessionEnd((notice) => changeSession({ ...NONE, notice })), [changeSession]);
 
+  useEffect(
+    () =>
+      onLogoutElsewhere(() => {
+        tokenStore.clear();
+        changeSession({ ...NONE, notice: LOGGED_OUT_ELSEWHERE });
+      }),
+    [changeSession],
+  );
+
   const login = useCallback(
     async (email, password) => {
       const body = { email, password };
@@ -62,6 +73,7 @@ export default function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     await apiFetch('/auth/logout', { method: 'POST' });
     tokenStore.clear();
+    announceLogout();
     changeSession({ ...NONE, hasLoggedOut: true });
   }, [changeSession]);
 

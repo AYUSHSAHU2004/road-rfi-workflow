@@ -70,20 +70,21 @@ function Filters({ filters, onChange }) {
   );
 }
 
-/** Switch for whether an account may log in. */
-function ActiveSwitch({ user, onToggle }) {
+/** Switch for whether an account may log in; disabled while a change is sent. */
+function ActiveSwitch({ user, isBusy, onToggle }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={user.active}
       aria-label={`${user.name} active`}
+      disabled={isBusy}
       onClick={(event) => {
         event.stopPropagation();
         onToggle(user);
       }}
       className={clsx(
-        'relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors',
+        'relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60',
         user.active ? 'bg-status-approved' : 'bg-slate-300',
       )}
     >
@@ -98,7 +99,7 @@ function ActiveSwitch({ user, onToggle }) {
   );
 }
 
-function userColumns({ selfId, onToggle, onOpen }) {
+function userColumns({ selfId, isBusy, onToggle, onOpen }) {
   const action = (user, kind, label) => (
     <Button
       variant="ghost"
@@ -140,7 +141,7 @@ function userColumns({ selfId, onToggle, onOpen }) {
         user.id === selfId ? (
           <span className="text-slate-500">yes</span>
         ) : (
-          <ActiveSwitch user={user} onToggle={onToggle} />
+          <ActiveSwitch user={user} isBusy={isBusy} onToggle={onToggle} />
         ),
     },
     {
@@ -201,6 +202,7 @@ export default function UsersPage() {
         caption="Users"
         columns={userColumns({
           selfId: self.id,
+          isBusy: change.isPending,
           onToggle: toggle,
           onOpen: (kind, user) => setDialog({ kind, user }),
         })}

@@ -30,6 +30,7 @@ const refresh = (cookie) => {
 };
 const getMe = (authorization) => request(app).get('/api/v1/me').set('Authorization', authorization);
 
+const errorOf = ({ status, body }) => [status, body.code];
 const refreshCookie = (user) => `rfi_refresh=${signRefreshToken(user)}`;
 const inFuture = (ms) => clock.setNow(new Date(Date.now() + ms));
 
@@ -214,13 +215,52 @@ describe('POST /auth/refresh', () => {
   });
 });
 
-test('POST /auth/logout clears the cookie', async () => {
-  const res = await request(app).post('/api/v1/auth/logout');
+describe('POST /auth/logout', () => {
+  const logout = (cookie) => {
+    const req = request(app).post('/api/v1/auth/logout');
+    return cookie ? req.set('Cookie', cookie) : req;
+  };
 
-  expect(res.status).toBe(204);
-  expect(res.headers['set-cookie'][0]).toMatch(
-    /^rfi_refresh=; Path=\/api\/v1\/auth; Expires=Thu, 01 Jan 1970/,
-  );
+  test('clears the cookie, also without one', async () => {
+    const res = await logout();
+
+    expect(res.status).toBe(204);
+    expect(res.headers['set-cookie'][0]).toMatch(
+      /^rfi_refresh=; Path=\/api\/v1\/auth; Expires=Thu, 01 Jan 1970/,
+    );
+  });
+
+  test('ends the refresh token: a copy of the cookie gets no new access token', async () => {
+    const user = await makeUser();
+    const cookie = refreshCookie(user);
+    const other = refreshCookie(user);
+    expect((await refresh(cookie)).status).toBe(200);
+
+    expect((await logout(cookie)).status).toBe(204);
+    expect(errorOf(await refresh(cookie))).toEqual([401, 'INVALID_REFRESH']);
+    // Another device of the same user stays logged in.
+    expect((await refresh(other)).status).toBe(200);
+  });
+
+  test('an invalid cookie is ignored', async () => {
+    expect((await logout('rfi_refresh=garbage')).status).toBe(204);
+  });
+
+  test('ended tokens are forgotten once they have expired', async () => {
+    const user = await makeUser();
+    await logout(refreshCookie(user));
+    inFuture(8 * DAY_MS);
+    await logout(refreshCookie(user));
+    const rows = await db('revoked_refresh_tokens');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].expires_at.getTime()).toBeGreaterThan(clock.now().getTime());
+  });
+
+  test('a refresh token without an id (from before Phase 24) is refused', async () => {
+    const user = await makeUser();
+    const old = jwt.sign({ sub: String(user.id), type: 'refresh' }, config.JWT_REFRESH_SECRET);
+    expect(errorOf(await refresh(`rfi_refresh=${old}`))).toEqual([401, 'INVALID_REFRESH']);
+  });
 });
 
 describe('GET /me', () => {

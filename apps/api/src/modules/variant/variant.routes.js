@@ -1,6 +1,7 @@
 import { ROLES } from '@rfi/shared';
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../../common/auth.js';
+import { idempotent } from '../../common/idempotency.js';
 import { idParamsSchema } from '../../common/schemas.js';
 import { validate } from '../../common/validate.js';
 import * as controller from './variant.controller.js';
@@ -40,5 +41,6 @@ variantRoutes.post(
   requireAuth,
   requireRole(ROLES.ENGINEER),
   validate({ params: idParamsSchema, body: revokeSchema }),
+  idempotent,
   controller.revokeRfi,
 );

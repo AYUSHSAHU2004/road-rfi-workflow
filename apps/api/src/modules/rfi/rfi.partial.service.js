@@ -8,7 +8,7 @@ import { toDto } from './rfi.mapper.js';
 import * as repo from './rfi.repo.js';
 import { applyTransition } from './rfi.service.js';
 import { assertNotAtRisk, clearSupportedRfis } from '../variant/atRisk.js';
-import { assertAssigned } from './rules/assignmentRule.js';
+import { assertAssigned, takeOver } from './rules/assignmentRule.js';
 import { assertRealPart } from './rules/partialRule.js';
 
 /** What a remainder has in common with the RFI it was cut from. */
@@ -99,7 +99,12 @@ export function partialApprove(user, id, input, requestId) {
       rfi: original,
       to: RFI_STATUS.PARTLY_APPROVED,
       expectedVersion: input.version,
-      patch: { ch_from: approved.from, ch_to: approved.to, ...decision },
+      patch: {
+        ...takeOver(user, original),
+        ch_from: approved.from,
+        ch_to: approved.to,
+        ...decision,
+      },
       extraChecks: () => {
         assertAssigned(user, original);
         assertNotAtRisk(original);

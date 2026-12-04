@@ -17,7 +17,7 @@ import { findResubmission, listAllowedActions } from './rfi.actions.js';
 import { toDto, toShortDto } from './rfi.mapper.js';
 import * as repo from './rfi.repo.js';
 import { RANGE_MESSAGE } from './rfi.schemas.js';
-import { assertAssigned } from './rules/assignmentRule.js';
+import { assertAssigned, takeOver } from './rules/assignmentRule.js';
 import { assertVersion, staleError } from './rules/staleRule.js';
 import { assertTransition } from './rules/transitionRule.js';
 
@@ -218,13 +218,17 @@ export function submit(user, id, requestId) {
   });
 }
 
-/** Runs one engineer action in a transaction; afterwards, if given, more work in the same one. */
-function act(user, id, requestId, { extraChecks, afterwards, ...change }) {
+/**
+ * Runs one engineer action in a transaction; afterwards, if given, more work in the same one. An
+ * engineer acting for a deactivated one becomes the assigned engineer.
+ */
+function act(user, id, requestId, { extraChecks, afterwards, patch, ...change }) {
   return db.transaction(async (trx) => {
     const rfi = await findVisible(trx, user, id);
     const checks = () => extraChecks(rfi);
     const dto = await applyTransition(trx, {
       ...change,
+      patch: { ...takeOver(user, rfi), ...patch },
       user,
       requestId,
       rfi,

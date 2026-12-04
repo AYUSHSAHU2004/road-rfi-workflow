@@ -254,6 +254,25 @@ describe('other dialogs', () => {
     });
   });
 
+  test('each click of a decision sends a new Idempotency-Key', async () => {
+    const { fetchMock, answers } = await openRfi(inspected);
+    answers['POST /rfis/42/approve'] = refusal(409, 'STALE_RFI', 'Changed meanwhile');
+    const keysSent = () =>
+      fetchMock.mock.calls
+        .filter(([url, options]) => url.endsWith('/approve') && options.method === 'POST')
+        .map(([, options]) => options.headers['Idempotency-Key']);
+
+    for (let i = 0; i < 2; i += 1) {
+      click('Approve');
+      click('Approve', within(dialog()));
+      await waitFor(() => expect(keysSent()).toHaveLength(i + 1));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    }
+    const [first, second] = keysSent();
+    expect(first).toMatch(/^[\w-]{8,100}$/);
+    expect(second).not.toBe(first);
+  });
+
   test('Reject needs a reason of 5 characters', async () => {
     const { fetchMock } = await openRfi(inspected);
     click('Reject');

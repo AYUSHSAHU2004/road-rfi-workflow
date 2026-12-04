@@ -1,9 +1,17 @@
 import { ROLES } from '@rfi/shared';
 import { z } from 'zod';
-import { atLeastOneField, chainageSchema, emailSchema, pageFields } from '../../common/schemas.js';
+import {
+  MAX_CODE_LENGTH,
+  MAX_SEARCH_LENGTH,
+  atLeastOneField,
+  chainageSchema,
+  emailSchema,
+  pageFields,
+} from '../../common/schemas.js';
 
 const MAX_NAME_LENGTH = 200;
 const MAX_CURING_HOURS = 10_000;
+const MAX_PACKAGES_PER_USER = 100;
 
 const id = z.int().positive();
 const queryId = z.coerce.number().int().positive();
@@ -12,17 +20,18 @@ const role = z.enum(Object.values(ROLES));
 const code = z
   .string()
   .trim()
+  .max(MAX_CODE_LENGTH)
   .regex(/^[A-Z0-9-]{1,20}$/, 'must be 1 to 20 capital letters, digits or hyphens');
 
 /** Schema for an update in which every field may be left out, but not all of them. */
 const partial = (fields) =>
   z
-    .object(fields)
+    .strictObject(fields)
     .partial()
     .refine(...atLeastOneField);
 
 const companyFields = { name, type: z.enum(['CONTRACTOR', 'CLIENT']) };
-export const createCompanySchema = z.object(companyFields);
+export const createCompanySchema = z.strictObject(companyFields);
 export const updateCompanySchema = partial(companyFields);
 
 const packageFields = {
@@ -36,24 +45,30 @@ const orderedEnds = [
   ({ startCh, endCh }) => startCh < endCh,
   { path: ['endCh'], message: 'must be after startCh' },
 ];
-export const createPackageSchema = z.object(packageFields).refine(...orderedEnds);
+export const createPackageSchema = z.strictObject(packageFields).refine(...orderedEnds);
 export const updatePackageSchema = partial(packageFields);
 
 const curingHours = z.int().min(0).max(MAX_CURING_HOURS).nullable();
-export const addLayerSchema = z.object({ code, name, curingHours: curingHours.default(null) });
+export const addLayerSchema = z.strictObject({
+  code,
+  name,
+  curingHours: curingHours.default(null),
+});
 export const updateLayerSchema = partial({ name, curingHours, seq: id });
 
 export const usersQuerySchema = z.object({
   role: role.optional(),
   companyId: queryId.optional(),
   active: z.stringbool().optional(),
-  q: z.string().trim().optional(),
+  q: z.string().trim().max(MAX_SEARCH_LENGTH).optional(),
 });
-export const createUserSchema = z.object({ name, email: emailSchema, role, companyId: id });
+export const createUserSchema = z.strictObject({ name, email: emailSchema, role, companyId: id });
 export const updateUserSchema = partial({ name, role, companyId: id, active: z.boolean() });
-export const assignPackagesSchema = z.object({ packageIds: z.array(id) });
+export const assignPackagesSchema = z.strictObject({
+  packageIds: z.array(id).max(MAX_PACKAGES_PER_USER),
+});
 
-const text = z.string().trim().min(1).optional();
+const text = z.string().trim().min(1).max(MAX_SEARCH_LENGTH).optional();
 export const auditQuerySchema = z
   .object({
     entity: text,
@@ -69,4 +84,4 @@ export const auditQuerySchema = z
     message: 'must not be before from',
   });
 
-export const resetDemoSchema = z.object({ confirm: z.literal('RESET') });
+export const resetDemoSchema = z.strictObject({ confirm: z.literal('RESET') });

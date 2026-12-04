@@ -23,8 +23,9 @@ export async function refresh(req, res) {
   res.json(await authService.refresh(req.cookies[REFRESH_COOKIE]));
 }
 
-/** POST /auth/logout */
-export function logout(req, res) {
+/** POST /auth/logout: ends the refresh token of the cookie and clears it. */
+export async function logout(req, res) {
+  await authService.logout(req.cookies[REFRESH_COOKIE]);
   res.clearCookie(REFRESH_COOKIE, COOKIE_OPTIONS);
   res.status(204).end();
 }

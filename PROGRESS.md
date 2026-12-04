@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 24
-- **Last updated:** 2026-12-02
-- **Next step:** Phase 24 — Security and robustness hardening
+- **Current phase:** 25
+- **Last updated:** 2026-12-04
+- **Next step:** Phase 25 — Test completion, CI, fresh-clone check
 - **Blockers:** none
 - **Variant assigned by Rodic:** none was assigned; built **B — Revoked approval** (main, always on) and **D — Minimum length** (bonus, switch in Admin → Variants, off by default)
 
@@ -52,7 +52,7 @@
 
 **Variant + finish**
 - [x] Phase 23 — Assigned variant (B, plus D behind a switch)
-- [ ] Phase 24 — Security and robustness hardening
+- [x] Phase 24 — Security and robustness hardening
 - [ ] Phase 25 — Test completion, CI, fresh-clone check
 - [ ] Phase 26 — README, ASSUMPTIONS, DEMO script, slide notes
 
@@ -90,7 +90,7 @@
 ## How to run
 
 ```bash
-docker compose up            # app on http://localhost:3000, API on http://localhost:4000/api/v1, no .env needed
+docker compose up            # app on http://localhost:3000, API on http://127.0.0.1:4000/api/v1 (this machine only), no .env needed
 docker compose up --build    # the same, after code changes
 docker compose up -d db      # database only, for running API and web on the host
 docker compose down -v       # stop and delete all data
@@ -123,7 +123,8 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 
 - **Login:** every endpoint except the first four needs `Authorization: Bearer <accessToken>`. "all" = every logged-in user.
 - **Scope:** contractors see the packages of their company, engineers and PMs those they are assigned to, admins all. Anything outside is 404.
-- **Errors:** always `{ code, message, details }`. Everywhere possible: 400 `VALIDATION_ERROR` (`details.fields: [{ field, message }]`), `INVALID_JSON`, `INVALID_TEXT`; 401 `UNAUTHENTICATED`, `TOKEN_EXPIRED`, `ACCOUNT_DISABLED`; 403 `FORBIDDEN_ROLE`; 404 `NOT_FOUND`; 409 `CONCURRENT_CHANGE`, `DUPLICATE`; 413 `PAYLOAD_TOO_LARGE`; 500 `INTERNAL_ERROR`.
+- **Errors:** always `{ code, message, details }`. Everywhere possible: 400 `VALIDATION_ERROR` (`details.fields: [{ field, message }]`; an unknown body field is `"is not a known field"`), `INVALID_JSON`, `INVALID_TEXT`; 401 `UNAUTHENTICATED`, `TOKEN_EXPIRED`, `ACCOUNT_DISABLED`; 403 `FORBIDDEN_ROLE`; 404 `NOT_FOUND`; 409 `CONCURRENT_CHANGE`, `DUPLICATE`; 413 `PAYLOAD_TOO_LARGE`; 429 `TOO_MANY_REQUESTS` (300 a minute per IP); 500 `INTERNAL_ERROR`.
+- **Idempotency (Phase 24):** submit, resubmit, schedule, inspect, approve, reject, partial-approve and revoke take an optional `Idempotency-Key` header; a repeat gets the stored answer with `Idempotent-Replayed: true`. Errors: 400 `INVALID_IDEMPOTENCY_KEY`, 409 `REQUEST_IN_PROGRESS`, 422 `IDEMPOTENCY_KEY_REUSED`.
 - **Lists:** `{ items }`; with pages `{ items, page, pageSize, total }` (pageSize 20, at most 100).
 
 | Method | Path | Roles | Purpose | Phase |
@@ -131,7 +132,7 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 | GET | /health | public | API and database state | 2 |
 | POST | /auth/login | public | `{ email, password }` -> access token, user, refresh cookie; 5 per minute and IP | 9 |
 | POST | /auth/refresh | cookie | new access token | 9 |
-| POST | /auth/logout | public | clears the cookie | 9 |
+| POST | /auth/logout | public | ends the refresh token of the cookie and clears it | 9, 24 |
 | GET | /me | all | current user with company and packages | 9 |
 | GET | /layers | all | layers from the bottom up | 16 |
 | GET | /packages | all | visible packages with bounds and contractor | 16 |
@@ -151,7 +152,7 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 | POST | /rfis/:id/reject | assigned ENGINEER | `{ version, reason }` | 12 |
 | POST | /rfis/:id/partial-approve | assigned ENGINEER | `{ version, approvedFrom, approvedTo, reason }` -> approved, remainders | 13 |
 | GET | /rfis/:id/attachments | all | list and `canUpload` | 13 |
-| POST | /rfis/:id/attachments | CONTRACTOR, assigned ENGINEER | multipart `files`: 5 x 10 MB JPEG, PNG, PDF | 13 |
+| POST | /rfis/:id/attachments | CONTRACTOR, assigned ENGINEER | multipart `files`: 5 x 10 MB JPEG, PNG, PDF; at most 20 per RFI (422 `TOO_MANY_FILES`) | 13, 24 |
 | GET | /attachments/:attachmentId/download | all | the file; fetch it as a blob | 13 |
 | DELETE | /attachments/:attachmentId | uploader | delete a file | 13 |
 | GET | /packages/:id/progress?asOn= | all | km done and km at risk per layer | 14, 23 |
@@ -959,6 +960,82 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
   - Switches: `isVariantEnabled(trx, 'B' | 'D')` on the API, `useVariants()` on the web. The panel scenario runs twice, with the defaults and with D on.
   - Decisions 1–3 and fixes 4–6 of the variant are in ASSUMPTIONS.md (119–130).
 
+### Phase 24 — Security and robustness hardening
+
+- **Status:** done
+- **Date:** 2026-12-04
+- **Built:** fixes of the open issues that were bugs, a route audit, strict input, Idempotency-Key on decisions, a general rate limit, a CSP for the web, graceful shutdown and a database retry at startup, an isolation test over every GET route.
+- **Route audit** (every route; "scope" is the check that turns data of other packages into 404):
+
+  | Method | Path | Middleware | Scope check |
+  | --- | --- | --- | --- |
+  | GET | /health | none; not rate limited, not in the request log | – |
+  | POST | /auth/login | login limiter (5/min/IP), strict body | – |
+  | POST | /auth/refresh | refresh cookie (not revoked, user active) | own user |
+  | POST | /auth/logout | refresh cookie, optional | own token |
+  | GET | /me | requireAuth | own user |
+  | GET | /layers | requireAuth | – (not package data) |
+  | GET | /variants | requireAuth | – (global switches) |
+  | GET | /packages | requireAuth | visiblePackageIds |
+  | GET | /packages/:id | requireAuth | assertPackageVisible |
+  | GET | /engineers?packageId= | requireAuth | assertPackageVisible |
+  | GET | /rfis | requireAuth | visiblePackageIds |
+  | GET | /rfis/:id, /rfis/:id/audit | requireAuth | findVisible |
+  | POST | /rfis | requireAuth, CONTRACTOR, strict body | assertPackageVisible |
+  | PUT, DELETE | /rfis/:id | requireAuth, CONTRACTOR, strict body (DELETE: none allowed) | findVisible (draft only) |
+  | POST | /rfis/:id/submit | requireAuth, CONTRACTOR, no body, idempotent | findVisible |
+  | POST | /rfis/:id/resubmit | requireAuth, CONTRACTOR, strict body, idempotent | findVisible |
+  | POST | /rfis/:id/schedule | requireAuth, ENGINEER, strict body, idempotent | findVisible |
+  | POST | /rfis/:id/inspect, approve, reject, partial-approve | requireAuth, ENGINEER, strict body, idempotent | findVisible + assigned engineer |
+  | POST | /rfis/:id/revoke | requireAuth, ENGINEER, strict body, idempotent | findVisible |
+  | POST | /rfis/check | requireAuth, CONTRACTOR, strict body | assertPackageVisible (+ findVisible of rfiId) |
+  | GET, POST | /rfis/:id/attachments | requireAuth; upload: CONTRACTOR or assigned ENGINEER, multer limits | findVisible |
+  | GET | /attachments/:id/download | requireAuth | findVisible of its RFI |
+  | DELETE | /attachments/:id | requireAuth, uploader only, no body | findVisible of its RFI |
+  | GET | /packages/:id/progress, /strip, /strip/rfis | requireAuth | assertPackageVisible |
+  | GET | /packages/:id/planned-vs-actual, /stuck, /summary | requireAuth, PM/ADMIN/ENGINEER | assertPackageVisible |
+  | GET | /plans | requireAuth, PM/ADMIN/ENGINEER | visiblePackageIds |
+  | POST | /plans/upload | requireAuth, PM/ADMIN, strict rows (≤ 1000) or CSV ≤ 1 MB | rows of invisible packages refused |
+  | all | /admin/* (companies, packages, layers, users, audit) | requireAuth, ADMIN, strict bodies | admins see all |
+  | PUT | /admin/variants/:code | requireAuth, ADMIN, strict body | – |
+  | POST | /admin/reset-demo | requireAuth, ADMIN, 404 unless DEMO_MODE, `{ confirm: "RESET" }` | – |
+
+  Every route under /api/v1 also has the general limiter (300 requests a minute per IP, `API_RATE_LIMIT`), helmet, the 1 MB JSON limit and X-Request-Id. No route was missing login, role or scope; the gaps found were in the bodies (unknown fields were ignored, see below).
+- **Fixes of open issues:**
+  - Logout now ends the refresh token: refresh tokens carry a `jti`; `POST /auth/logout` stores it in `revoked_refresh_tokens` until it would expire, and `/auth/refresh` refuses it. Other devices of the user stay logged in. Tokens without `jti` (from before this phase) are refused, so users log in once more.
+  - Logging out tells the other tabs (BroadcastChannel `rfi-auth`, `auth/logoutChannel.js`); they go to the login with "You logged out in another tab." A tab ignores its own message.
+  - A deactivated assigned engineer no longer blocks their SCHEDULED and INSPECTED RFIs: any engineer of the package may inspect, approve, partly approve or reject them and becomes the assigned engineer (audited as an UPDATE of `assigned_engineer_id`).
+  - An RFI has at most `MAX_FILES_PER_RFI` (20) files; more is 422 TOO_MANY_FILES and the files are not kept.
+  - The API refuses to start with the public JWT secrets of docker-compose.yml when `NODE_ENV=production` and `DEMO_MODE` is off.
+  - Port 4000 is published on 127.0.0.1 only; from outside, the API is reached through nginx, which appends the real address to X-Forwarded-For (and `trust proxy` is 1 hop).
+  - `/health` is left out of the request log; Knex warnings go into the JSON log.
+- **Input hardening:** every body schema is a `z.strictObject`, so unknown fields are 400 VALIDATION_ERROR with `{ field: "status", message: "is not a known field" }` (also nested, e.g. `rows.0.extra`); routes without a body (submit, DELETE draft, DELETE attachment, reset password) refuse any. Max lengths: codes 20, search texts 100, emails 254, texts 2000, plan cells 100, lab test 100; plan rows ≤ 1000, packages per user ≤ 100; page ≤ 10000, pageSize ≤ 100; chainage stays 0+000 to 999+999. Query strings stay lenient (unknown parameters are ignored).
+- **Idempotency design** (`common/idempotency.js`, table `idempotency_keys`): optional header `Idempotency-Key` (8–100 of letters, digits, - and _) on submit, resubmit, schedule, inspect, approve, reject, partial-approve and revoke. The middleware runs after login and validation: it deletes keys older than 24 h, then claims (key, user) with an insert. A new key runs the request; its answer (status and body, 2xx and 4xx) is stored before it is sent. A repeat with the same key and route gets the stored answer with `Idempotent-Replayed: true`. The same key on another route is 422 IDEMPOTENCY_KEY_REUSED; while the first is still running, 409 REQUEST_IN_PROGRESS; a claim without an answer for over a minute counts as abandoned and the next request runs. A 5xx answer frees the key. Keys are per user. The web sends a new key per click (`lib/idempotencyKey.js`: `crypto.randomUUID`, or random hex where it is missing); the automatic retry after a token refresh resends the same key.
+- **Headers and limits:** helmet on the API (CSP, HSTS, nosniff, no X-Powered-By). nginx sets for the web app: `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, X-Content-Type-Options, X-Frame-Options DENY, Referrer-Policy no-referrer, Permissions-Policy. Checked in Docker: dashboard charts, strip and the PNG export path run without CSP errors. Rate limits: login 5/min/IP, everything else 300/min/IP (429 TOO_MANY_REQUESTS), health not counted. JSON 1 MB (413); uploads 5 files × 10 MB per request, 20 per RFI; plan CSV 1 MB; nginx 55 MB.
+- **Errors:** every error is `{ code, message, details }`; a 500 is always "Something went wrong. Please try again later." without stack or SQL (tested by renaming a table), logged with `reqId`; every response has X-Request-Id (a safe incoming one is kept).
+- **Robustness:**
+  - Graceful shutdown (`common/lifecycle.js` `createShutdown`): on SIGTERM/SIGINT the server stops taking connections, requests in progress finish, then the pool is closed and the process exits 0; after 10 s it exits 1. Tested with a slow request, and in Docker (`docker compose stop api` logs "Shutting down: finishing open requests", then "Requests finished, database pool closed").
+  - Database at startup: `docker-entrypoint.sh` waits up to 30 × 2 s before migrating; the API itself (`waitForDatabase`) tries `DB_CONNECT_ATTEMPTS` (10) times 2 s apart with a log line per try, then keeps running with /health at 503.
+  - **Transactions:** every write of business data runs in one transaction with its audit rows: draft create/update/delete (rfi.service), submit (with the advisory lock and the number), schedule/inspect/approve/reject (`act`, with the variant B clearing), resubmit, partial approval (split, remainders, clearing), revoke (shrink, kept parts, flags above), attachment upload and delete (rows; files removed if the transaction fails), plan upload, company/package/layer create and update, user create/update/packages/reset password, variant switch, demo reset (one transaction for drop, migrate and seed). Outside transactions on purpose: the LOGIN audit row (one statement), the idempotency rows and revoked tokens (bookkeeping, not business data).
+  - **Audit check:** grep of every `insert`/`update`/`del` in `src/modules`: each business write is followed by `record(trx, …)`, `recordChanges(trx, …)` or `auditedWrites` with the same `trx` (atRisk.js runs inside the callers' transactions). Result: no write without its audit row; tests already prove that a failing audit insert rolls the change back (attachments, workflow).
+- **Frontend:** the access token lives in memory only (`api/tokenStore.js`), the refresh token in an httpOnly cookie; no `localStorage`/`sessionStorage`, no `dangerouslySetInnerHTML` (all user text is rendered as text); downloads go through `GET /attachments/:id/download` with the token, as a blob. Double clicks: every mutating button is disabled while its request runs (Button `loading`, FormDialog, ConfirmDialog); added for the user active switch and the layer rename. Decisions also send an Idempotency-Key, and the version check stops a second click with another key.
+- **npm audit:** 0 high or critical; production dependencies 0. 26 moderate, all in development tools (`minimatch`/`glob` under Jest and nodemon, `uuid` under dockerode/testcontainers). `npm audit fix` changes nothing; the only fixes are major upgrades of Jest, nodemon and testcontainers (`--force`), left for later.
+- **Files added:** `apps/api/src/db/migrations/015_hardening.js`, `apps/api/src/common/idempotency.js`, `apps/api/src/common/lifecycle.js`, `apps/api/tests/integration/{security,idempotency,isolation}.test.js`, `apps/api/tests/unit/lifecycle.test.js`, `apps/web/src/auth/logoutChannel.js`, `apps/web/src/lib/idempotencyKey.js`.
+- **Files changed:** API `app.js` (limiter, health log), `server.js`, `config.js` (MAX_FILES_PER_RFI, API_RATE_LIMIT, DB_CONNECT_ATTEMPTS, secret guard), `knexfile.js` (log), `common/{schemas,errorHandler,tokens}.js`, all `*.schemas.js`, rfi/variant/admin/attachments routes, `auth.service.js`/`auth.controller.js`, `rfi.repo.js`, `rfi.service.js`, `rfi.partial.service.js`, `rules/assignmentRule.js`, `attachments.service.js`; web `AuthProvider.jsx`, `api/rfis.js`, `UsersPage.jsx`, `LayersAdminPage.jsx`, `nginx.conf`; `docker-compose.yml`, `.env.example`; tests auth, attachments, rfi, rfi.workflow, schema, resetDemo, config, App, engineerActions.
+- **API endpoints added:** none. Header `Idempotency-Key` on the decision endpoints.
+- **DB changes (migrations):** `015_hardening.js`: `idempotency_keys` (key, user_id, route, status_code, response_body jsonb, created_at; unique key+user; index created_at) and `revoked_refresh_tokens` (jti primary key, expires_at).
+- **Tests:** __TESTS__
+- **How to verify manually** (done with Docker on 2026-12-04):
+  1. `curl -sI http://127.0.0.1:3000/` shows the CSP and the other headers; the API port answers only on 127.0.0.1.
+  2. As engineer1, approve an INSPECTED RFI twice with `Idempotency-Key: live-check-0001`: both 200, the second with `Idempotent-Replayed: true`; with another key 409 STALE_RFI; with `"status": "X"` in the body 400 "status is not a known field".
+  3. Log in as pm in two tabs and log out in one: the other shows "You logged out in another tab."
+  4. `docker compose stop api`: the log shows the shutdown lines; `docker compose logs api` has no request lines for /health.
+- **Known issues / TODO carried forward:** see "Open issues / TODO".
+- **Notes for next chat:**
+  - New decision endpoints must get `idempotent` after their validation, and new body schemas must be `z.strictObject`.
+  - Tests set `API_RATE_LIMIT` to 1000000 (`tests/setupEnv.js`); `createApp({ apiRateLimit })` sets it per app.
+  - `isolation.test.js` lists the GET routes with ids; add new ones there.
+
 ---
 
 ## Open issues / TODO (running list)
@@ -966,20 +1043,15 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 - Dev machine: a Windows Postgres service also listens on 5432. Docker starts without an error, but `localhost:5432` then reaches the Windows server. The containers are not affected. To reach our database from the host, set `DB_PORT=5434` and port 5434 in `DATABASE_URL` in `.env`.
 - Dev machine: the repo is inside OneDrive, which can lock files in `node_modules`. It also turns files into placeholders (reparse points), and then `docker compose up --build` fails with "failed to read dockerfile: invalid file request Dockerfile" (seen in Phase 18). Build from a clone outside OneDrive, or move the repo. With Node 24 the placeholders are not listed as files either: Jest found 1 of 18 integration test files and the migrations could not be read (Phase 19). The `node:20` container and a copy outside OneDrive are fine.
 - Dev machine: Docker Desktop does not forward IPv6 at the moment: `localhost` (::1) to a published port hangs or resets, 127.0.0.1 works. The integration tests then fail with "Timeout acquiring a connection"; run them with `TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1`, and open the app at http://127.0.0.1:3000.
-- `npm audit`: 26 moderate findings, all in development packages (through `glob`, `minimatch` and `uuid` in Jest, nodemon and testcontainers). Production dependencies: 0.
-- Knex prints its own connection warnings as plain text next to the JSON logs (Phase 24).
-- The Docker health check writes one request log line every 10 s; leave `/health` out of the request log (Phase 24).
-- The JWT secrets have public default values in `docker-compose.yml`, so the demo starts without `.env`; a real deployment must set its own and set `DEMO_MODE=false`, or it gets the demo logins (Phase 24).
-- The API connects as the database owner, who could drop the audit triggers. For a real deployment use a second role without ownership (Phase 24).
-- Port 4000 is published next to nginx. A client that calls it directly can fake `X-Forwarded-For` and get around the login limit; do not publish it in a real deployment (Phase 24).
-- Docker Compose sets `COOKIE_SECURE=false` because it serves plain http; set it to true behind https (Phase 24).
-- Logout only clears the cookie; a copied refresh token stays valid until it expires or the account is disabled (Phase 24).
-- Uploaded files are checked by type, extension and first bytes, not scanned for viruses. There is no limit on the total per RFI (Phase 24).
+- `npm audit`: 0 high or critical; 26 moderate findings, all in development packages (through `glob`, `minimatch` and `uuid` in Jest, nodemon and testcontainers), fixable only by major upgrades. Production dependencies: 0.
+- Deployment: the JWT secrets have public default values in `docker-compose.yml` for the demo; with `NODE_ENV=production` and `DEMO_MODE=false` the API refuses to start until real ones are set.
+- Deployment: the API connects as the database owner, who could drop the audit triggers. For a real deployment use a second role without ownership.
+- Deployment: Docker Compose sets `COOKIE_SECURE=false` because it serves plain http; set it to true behind https.
+- Uploaded files are checked by type, extension and first bytes, not scanned for viruses.
 - DEMO notes (for DEMO.md, Phase 26): PKG-1 = panel package (WMM/DBM/BC empty), PKG-2 = realistic data. Reset with `docker compose down -v` shortly before the demo, so the dates are fresh. Use PKG-2 for dashboard, strip view and planned vs actual. The stuck list of PKG-1 shows GSB 0+000 to 3+000, because the package has no WMM yet.
-- `POST /admin/reset-demo` deletes everything, also the audit log, when DEMO_MODE is true, which Docker Compose sets by default. A real deployment must set `DEMO_MODE=false` (Phase 24).
-- If an assigned engineer is deactivated, their SCHEDULED and INSPECTED RFIs cannot go on, because only the assigned engineer may act (Phase 24).
-- Users cannot change their own password yet; a temporary password stays valid (Phase 24).
-- Logging out ends only this tab at once; other open tabs notice it when their access token expires, at most 15 minutes later (Phase 24).
+- Deployment: `POST /admin/reset-demo` deletes everything, also the audit log, when DEMO_MODE is true, which Docker Compose sets by default. A real deployment must set `DEMO_MODE=false`.
+- Users cannot change their own password yet; a temporary password stays valid (feature, not done).
+- An access token stays valid for up to 15 minutes after a logout or a deactivation of another session; requests check the account on every call, so a deactivated user is stopped at once.
 - PHASE_PROMPTS.md (named in the original template) is not in the repo.
 - Assumptions proposed in chat, to confirm and copy to ASSUMPTIONS.md in their phases: (a) partial approval shrinks the RFI's range to the approved part, the original stays in the audit log; (b) one revision counter per base number, leftovers R1 and R2, then resubmitting R1 gives R3; (c) the layer-below check uses merged approved ranges, EMB has no layer below; (d) overlap and layer rules are checked on submit, not for drafts.
 

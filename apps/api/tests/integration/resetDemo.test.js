@@ -79,7 +79,7 @@ test('everything works afterwards: login, the same token, overlap rule and audit
   await expect(db('rfis').insert({ ...copy, rfi_no: 'X/1' })).rejects.toThrow(
     'rfis_no_overlap_live',
   );
-  expect(await db.migrate.currentVersion()).toBe('014');
+  expect(await db.migrate.currentVersion()).toBe('015');
 });
 
 test('can run again, also twice at once, while others read', async () => {

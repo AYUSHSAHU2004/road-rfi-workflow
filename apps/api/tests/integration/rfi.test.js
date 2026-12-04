@@ -389,10 +389,16 @@ describe('PUT /rfis/:id', () => {
     expect(await auditRows(draft.id)).toHaveLength(1);
   });
 
-  test('ignores fields that clients may not set', async () => {
+  test('refuses fields that clients may not set, and changes nothing (Phase 24)', async () => {
     const { body: draft } = await create(contractor1);
     const res = await update(draft.id, { description: 'x', status: 'APPROVED', version: 99 });
-    expect(res.body).toMatchObject({ status: 'DRAFT', version: 2 });
+    expect([res.status, res.body.code]).toEqual([400, 'VALIDATION_ERROR']);
+    expect(res.body.details.fields).toEqual([
+      { field: 'status', message: 'is not a known field' },
+      { field: 'version', message: 'is not a known field' },
+    ]);
+    const { body } = await call('get', `/${draft.id}`, contractor1);
+    expect(body).toMatchObject({ status: 'DRAFT', version: 1, description: draft.description });
   });
 });
 

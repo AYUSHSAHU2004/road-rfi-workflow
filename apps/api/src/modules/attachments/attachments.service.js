@@ -1,5 +1,6 @@
 import { clock } from '../../common/clock.js';
-import { badRequest, forbidden, notFound } from '../../common/errors.js';
+import { badRequest, forbidden, notFound, unprocessable } from '../../common/errors.js';
+import { config } from '../../config.js';
 import { db } from '../../db/knex.js';
 import { record } from '../audit/audit.service.js';
 import { auditContext, findVisible } from '../rfi/rfi.access.js';
@@ -58,10 +59,24 @@ export async function assertCanUpload(user, rfiId) {
   assertCanAttach(user, await findVisible(db, user, rfiId));
 }
 
+/** Throws 422 when the RFI would get more than MAX_FILES_PER_RFI files. */
+async function assertRoomFor(trx, rfiId, count) {
+  const { count: stored } = await trx('rfi_attachments').where({ rfi_id: rfiId }).count().first();
+  const room = config.MAX_FILES_PER_RFI - Number(stored);
+  if (count > room) {
+    throw unprocessable(
+      'TOO_MANY_FILES',
+      `An RFI can have at most ${config.MAX_FILES_PER_RFI} files; ${Math.max(room, 0)} more can be added`,
+      { maxFiles: config.MAX_FILES_PER_RFI, stored: Number(stored) },
+    );
+  }
+}
+
 /** Saves the rows of uploaded files. The lock keeps the RFI's status until the commit. */
 function saveUploads(user, rfiId, files, requestId) {
   return db.transaction(async (trx) => {
     assertCanAttach(user, await findVisible(trx, user, rfiId, { forUpdate: true }));
+    await assertRoomFor(trx, rfiId, files.length);
     const rows = await repo.insertAll(
       trx,
       files.map((file) => ({

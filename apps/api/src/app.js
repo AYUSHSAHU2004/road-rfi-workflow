@@ -2,7 +2,9 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
 import { pinoHttp } from 'pino-http';
+import { AppError } from './common/errors.js';
 import { errorHandler } from './common/errorHandler.js';
 import { logger } from './common/logger.js';
 import { notFound } from './common/notFound.js';
@@ -21,6 +23,24 @@ import { meRoutes } from './modules/users/users.routes.js';
 
 /** nginx (or the Vite proxy) is the one proxy in front of the API; needed for req.ip. */
 const PROXY_HOPS = 1;
+
+const HEALTH_PATH = '/api/v1/health';
+
+const RATE_WINDOW_MS = 60_000;
+
+/** Limits requests per IP address on the whole API; the health check is not counted. */
+function createApiLimiter(limit) {
+  return rateLimit({
+    limit,
+    windowMs: RATE_WINDOW_MS,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: (req) => req.path === '/health',
+    handler: () => {
+      throw new AppError(429, 'TOO_MANY_REQUESTS', 'Too many requests. Please wait a minute.');
+    },
+  });
+}
 
 /** Builds the router holding every /api/v1 feature. */
 function createApiRouter() {
@@ -42,19 +62,27 @@ function createApiRouter() {
 
 /**
  * Builds the Express app without listening, so tests can import it.
+ * @param {{ apiRateLimit?: number }} [options] requests per minute and IP on /api/v1
  * @returns {express.Express}
  */
-export function createApp() {
+export function createApp({ apiRateLimit = config.API_RATE_LIMIT } = {}) {
   const app = express();
   app.set('trust proxy', PROXY_HOPS);
 
   app.use(requestId);
-  app.use(pinoHttp({ logger, genReqId: (req) => req.id }));
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req) => req.id,
+      // The Docker health check calls it every 10 s.
+      autoLogging: { ignore: (req) => req.url === HEALTH_PATH },
+    }),
+  );
   app.use(helmet());
   app.use(cors({ origin: config.WEB_ORIGIN, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
-  app.use('/api/v1', createApiRouter());
+  app.use('/api/v1', createApiLimiter(apiRateLimit), createApiRouter());
   app.use(notFound);
   app.use(errorHandler);
 

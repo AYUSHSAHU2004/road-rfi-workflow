@@ -15,9 +15,11 @@ const PG = { CHECK: '23514', OVERLAP: '23P01', UNIQUE: '23505', FOREIGN_KEY: '23
 const TABLES = [
   'audit_log',
   'companies',
+  'idempotency_keys',
   'layers',
   'monthly_plans',
   'packages',
+  'revoked_refresh_tokens',
   'rfi_attachments',
   'rfi_number_seq',
   'rfis',

@@ -33,6 +33,8 @@ services:
       STUCK_IDLE_DAYS: ${STUCK_IDLE_DAYS:-30}
       WAITING_HOURS: ${WAITING_HOURS:-48}
       MIN_RFI_LENGTH_M: ${MIN_RFI_LENGTH_M:-100}
+      MAX_FILES_PER_RFI: ${MAX_FILES_PER_RFI:-20}
+      API_RATE_LIMIT: ${API_RATE_LIMIT:-300}
       DEMO_MODE: ${DEMO_MODE:-true}
       # Compose serves plain http, where some browsers drop secure cookies. Set to true behind https.
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
@@ -41,8 +43,10 @@ services:
         condition: service_healthy
     volumes:
       - uploads:/app/uploads
+    # Only for this machine (tests, debugging): from outside, the API is reached through nginx,
+    # so nobody can fake X-Forwarded-For past the login limit.
     ports:
-      - '${API_PORT:-4000}:4000'
+      - '127.0.0.1:${API_PORT:-4000}:4000'
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:4000/api/v1/health']
       interval: 10s

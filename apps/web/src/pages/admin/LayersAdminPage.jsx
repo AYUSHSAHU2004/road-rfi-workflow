@@ -13,6 +13,7 @@ const NO_ITEMS = [];
 function NameCell({ layer, isEditing, onEdit, onDone, run }) {
   const [name, setName] = useState(layer.name);
   const [error, setError] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
   const toast = useToast();
 
   if (!isEditing) {
@@ -27,12 +28,14 @@ function NameCell({ layer, isEditing, onEdit, onDone, run }) {
   }
   const save = async (event) => {
     event.preventDefault();
+    setIsSaving(true);
     try {
       await run(() => sendAdmin('PUT', `layers/${layer.id}`, { name }));
       toast.success(`${layer.code} renamed`);
       onDone();
     } catch (err) {
       setError(err);
+      setIsSaving(false);
     }
   };
   return (
@@ -45,7 +48,7 @@ function NameCell({ layer, isEditing, onEdit, onDone, run }) {
           onChange={(event) => setName(event.target.value)}
           onKeyDown={(event) => event.key === 'Escape' && onDone()}
         />
-        <Button type="submit" size="sm">
+        <Button type="submit" size="sm" loading={isSaving}>
           Save
         </Button>
         <Button variant="ghost" size="sm" onClick={onDone}>

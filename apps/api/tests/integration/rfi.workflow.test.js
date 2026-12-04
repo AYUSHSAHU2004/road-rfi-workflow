@@ -201,6 +201,52 @@ describe('who may act', () => {
     expect(errorOf(await act(body, 'inspect', ravi))).toEqual([403, 'NOT_ASSIGNED']);
     expect((await act(body, 'inspect', anita)).status).toBe(200);
   });
+
+  describe('when the assigned engineer was deactivated', () => {
+    beforeEach(() => db('users').where({ id: ravi.id }).update({ active: false }));
+
+    test.each(['inspect', 'approve', 'reject'])(
+      'another engineer of the package can %s and becomes the assigned engineer',
+      async (action) => {
+        const rfi = await make(FROM[action]);
+        const res = await act(rfi, action, anita);
+        expect(res.status).toBe(200);
+        expect(res.body.assignedEngineer).toEqual({ id: anita.id, name: 'Anita Singh' });
+        expect(await auditRows(rfi.id)).toContainEqual(
+          expect.objectContaining({
+            action: 'UPDATE',
+            field: 'assigned_engineer_id',
+            old_value: ravi.id,
+            new_value: anita.id,
+          }),
+        );
+      },
+    );
+
+    test('the queue of the other engineer offers the actions', async () => {
+      const rfi = await make('INSPECTED');
+      const { body } = await get(rfi.id, anita);
+      expect(body.allowedActions).toEqual(['approve', 'reject', 'partialApprove']);
+    });
+
+    test('an engineer of another package still cannot', async () => {
+      const stranger = await makeUser({ role: 'ENGINEER' });
+      const rfi = await make('INSPECTED');
+      expect(errorOf(await act(rfi, 'approve', stranger))).toEqual([404, 'NOT_FOUND']);
+    });
+
+    test('a partial approval also takes over', async () => {
+      const rfi = await make('INSPECTED', { layer: 'EMB' });
+      const res = await post(rfi.id, 'partial-approve', anita, {
+        version: rfi.version,
+        approvedFrom: '10+000',
+        approvedTo: '10+300',
+        reason: 'Cracks after 10+300',
+      });
+      expect(res.status).toBe(200);
+      expect(res.body.approved.assignedEngineer.id).toBe(anita.id);
+    });
+  });
 });
 
 describe('input', () => {

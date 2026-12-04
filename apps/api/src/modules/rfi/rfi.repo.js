@@ -38,6 +38,7 @@ function rfisWithDetails(trx) {
       'layers.seq as layer_seq',
       'raiser.name as raised_by_name',
       'engineer.name as assigned_engineer_name',
+      'engineer.active as assigned_engineer_active',
       'decider.name as decided_by_name',
       'revoker.name as revoked_by_name',
       trx.raw(`${DISPLAY_NO} AS display_no`),

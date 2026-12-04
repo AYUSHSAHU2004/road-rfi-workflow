@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import { clock } from '../../common/clock.js';
 import { unauthorized } from '../../common/errors.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../common/tokens.js';
 import { db } from '../../db/knex.js';
@@ -33,7 +34,7 @@ export async function login({ email, password }, requestId) {
   };
 }
 
-/** Returns the user id of a refresh token, or throws 401 INVALID_REFRESH. */
+/** Reads a refresh token, or throws 401 INVALID_REFRESH. */
 function readRefreshToken(token) {
   if (!token) throw invalidRefresh();
   try {
@@ -44,12 +45,38 @@ function readRefreshToken(token) {
   }
 }
 
+/** True if a logout ended the token. */
+async function isRevoked(jti) {
+  return Boolean(await db('revoked_refresh_tokens').where({ jti }).first('jti'));
+}
+
 /**
- * Returns a new access token for a valid refresh token of an active user.
+ * Returns a new access token for a valid refresh token of an active user that was not logged out.
  * @param {string | undefined} refreshToken
  */
 export async function refresh(refreshToken) {
-  const user = await findById(readRefreshToken(refreshToken));
+  const { userId, jti } = readRefreshToken(refreshToken);
+  if (await isRevoked(jti)) throw invalidRefresh();
+  const user = await findById(userId);
   if (!user?.active) throw invalidRefresh();
   return { accessToken: signAccessToken(user) };
+}
+
+/**
+ * Ends a refresh token, so a copy of the cookie cannot get access tokens any more. Tokens of other
+ * devices of the user stay valid. Ended tokens are forgotten once they would have expired anyway.
+ * @param {string | undefined} refreshToken nothing to end when missing or invalid
+ */
+export async function logout(refreshToken) {
+  let claims;
+  try {
+    claims = readRefreshToken(refreshToken);
+  } catch {
+    return;
+  }
+  await db('revoked_refresh_tokens')
+    .insert({ jti: claims.jti, expires_at: claims.expiresAt })
+    .onConflict('jti')
+    .ignore();
+  await db('revoked_refresh_tokens').where('expires_at', '<', clock.now()).del();
 }

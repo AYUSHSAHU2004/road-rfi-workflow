@@ -45,7 +45,14 @@ const BODY_ERRORS = {
  * @param {z.ZodError} err
  */
 function fromZodError(err) {
-  const fields = err.issues.map(({ path, message }) => ({ field: path.join('.'), message }));
+  const fields = err.issues.flatMap((issue) => {
+    const parent = issue.path.join('.');
+    if (issue.code !== 'unrecognized_keys') return [{ field: parent, message: issue.message }];
+    return issue.keys.map((key) => ({
+      field: parent ? `${parent}.${key}` : key,
+      message: 'is not a known field',
+    }));
+  });
   return validationError(fields);
 }
 

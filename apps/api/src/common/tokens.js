@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { clock } from './clock.js';
@@ -28,11 +29,12 @@ export function signAccessToken({ id, role, companyId }) {
 }
 
 /**
- * Creates the long-lived token for the httpOnly cookie.
+ * Creates the long-lived token for the httpOnly cookie. Its jti names it, so that a logout can end
+ * this one token.
  * @param {{ id: number }} user
  */
 export function signRefreshToken({ id }) {
-  const payload = { sub: String(id), type: REFRESH_TYPE };
+  const payload = { sub: String(id), type: REFRESH_TYPE, jti: randomUUID() };
   return sign(payload, config.JWT_REFRESH_SECRET, REFRESH_TTL_SECONDS);
 }
 
@@ -45,11 +47,12 @@ export function verifyAccessToken(token) {
 }
 
 /**
- * Returns the user id of a valid refresh token.
+ * Reads a valid refresh token.
+ * @returns {{ userId: number, jti: string, expiresAt: Date }}
  * @throws {jwt.TokenExpiredError | jwt.JsonWebTokenError}
  */
 export function verifyRefreshToken(token) {
-  const { sub, type } = verify(token, config.JWT_REFRESH_SECRET);
-  if (type !== REFRESH_TYPE) throw new jwt.JsonWebTokenError('not a refresh token');
-  return Number(sub);
+  const { sub, type, jti, exp } = verify(token, config.JWT_REFRESH_SECRET);
+  if (type !== REFRESH_TYPE || !jti) throw new jwt.JsonWebTokenError('not a refresh token');
+  return { userId: Number(sub), jti, expiresAt: new Date(exp * 1000) };
 }

@@ -2,6 +2,14 @@ import { isValidChainage, parseChainage } from '@rfi/shared';
 import { z } from 'zod';
 
 const MAX_PAGE_SIZE = 100;
+const MAX_PAGE = 10_000;
+const MAX_EMAIL_LENGTH = 254;
+
+/** Longest code of a layer or package. */
+export const MAX_CODE_LENGTH = 20;
+
+/** Longest search text. */
+export const MAX_SEARCH_LENGTH = 100;
 
 /** Text as "km+m", parsed to metres. A bad text aborts, so rules comparing two ends are skipped. */
 export const chainageSchema = z
@@ -22,7 +30,10 @@ export const chainageQuerySchema = z.preprocess(
 export const idParamsSchema = z.object({ id: z.coerce.number().int().positive() });
 
 /** Email address, stored in lowercase. */
-export const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
+export const emailSchema = z.string().trim().toLowerCase().max(MAX_EMAIL_LENGTH).pipe(z.email());
+
+/** Body of a request that needs none: anything sent is refused. */
+export const emptyBodySchema = z.strictObject({});
 
 /** Rule for updates in which every field is optional: `schema.refine(...atLeastOneField)`. */
 export const atLeastOneField = [
@@ -32,6 +43,6 @@ export const atLeastOneField = [
 
 /** Fields of a list that is read page by page. */
 export const pageFields = {
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(MAX_PAGE).default(1),
   pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(20),
 };

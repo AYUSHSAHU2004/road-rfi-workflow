@@ -198,6 +198,35 @@ describe('end of the session', () => {
     expect(screen.queryByText('Suresh')).not.toBeInTheDocument();
   });
 
+  test('a logout in another tab ends the session here too', async () => {
+    mockApi(sessionOf(makeUser('CONTRACTOR', 'Suresh')));
+    renderApp('/strip');
+    await screen.findByRole('button', { name: 'Log out' });
+
+    const otherTab = new BroadcastChannel('rfi-auth');
+    otherTab.postMessage({ type: 'logout', tab: 'other-tab' });
+    otherTab.close();
+
+    expect(await screen.findByText('You logged out in another tab.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email')).toBeInTheDocument();
+    expect(tokenStore.get()).toBeNull();
+  });
+
+  test('logging out tells the other tabs', async () => {
+    mockApi({
+      ...sessionOf(makeUser('CONTRACTOR', 'Suresh')),
+      'POST /auth/logout': () => jsonResponse(204, null),
+    });
+    const otherTab = new BroadcastChannel('rfi-auth');
+    const heard = new Promise((resolve) => {
+      otherTab.onmessage = (event) => resolve(event.data);
+    });
+    renderApp('/strip');
+    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+    expect(await heard).toEqual({ type: 'logout', tab: expect.any(String) });
+    otherTab.close();
+  });
+
   test('the next user sees nothing of the one before', async () => {
     const answers = {
       ...sessionOf(makeUser('PM'), [PACKAGES[0]]),

@@ -2,14 +2,13 @@ import { ROLES } from '@rfi/shared';
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../../common/auth.js';
 import { notFound } from '../../common/notFound.js';
-import { idParamsSchema } from '../../common/schemas.js';
+import { emptyBodySchema, idParamsSchema } from '../../common/schemas.js';
 import { validate } from '../../common/validate.js';
 import { config } from '../../config.js';
 import * as controller from './admin.controller.js';
 import * as schemas from './admin.schemas.js';
 
 const withBody = (body) => validate({ body });
-const withId = validate({ params: idParamsSchema });
 const withIdAnd = (body) => validate({ params: idParamsSchema, body });
 
 /** Middleware: hides a route unless DEMO_MODE is on. */
@@ -50,7 +49,7 @@ adminRoutes.put(
   withIdAnd(schemas.assignPackagesSchema),
   controller.assignPackages,
 );
-adminRoutes.post('/users/:id/reset-password', withId, controller.resetPassword);
+adminRoutes.post('/users/:id/reset-password', withIdAnd(emptyBodySchema), controller.resetPassword);
 
 adminRoutes.get('/audit', validate({ query: schemas.auditQuerySchema }), controller.listAudit);
 

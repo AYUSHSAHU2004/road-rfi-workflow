@@ -4,6 +4,8 @@ import {
   atLeastOneField,
   chainageQuerySchema,
   chainageSchema,
+  MAX_CODE_LENGTH,
+  MAX_SEARCH_LENGTH,
   pageFields,
 } from '../../common/schemas.js';
 
@@ -16,7 +18,7 @@ export const RANGE_MESSAGE = 'must be after chFrom';
 
 const draftFields = {
   packageId: z.int().positive(),
-  layerCode: z.string().trim().min(1),
+  layerCode: z.string().trim().min(1).max(MAX_CODE_LENGTH),
   chFrom: chainageSchema,
   chTo: chainageSchema,
   description: z.string().trim().min(1).max(MAX_TEXT_LENGTH),
@@ -30,10 +32,10 @@ const orderedRange = [
   { path: ['chTo'], message: RANGE_MESSAGE },
 ];
 
-export const createDraftSchema = z.object(draftFields).refine(...orderedRange);
+export const createDraftSchema = z.strictObject(draftFields).refine(...orderedRange);
 
 export const updateDraftSchema = z
-  .object(draftFields)
+  .strictObject(draftFields)
   .partial()
   .refine(...atLeastOneField)
   .refine(...orderedRange);
@@ -49,21 +51,21 @@ const optionalText = z
   .default('')
   .transform((text) => text || null);
 
-export const scheduleSchema = z.object({
+export const scheduleSchema = z.strictObject({
   version,
   scheduledAt: z.iso.datetime({ offset: true }).transform((text) => new Date(text)),
   note: optionalText,
 });
-export const inspectSchema = z.object({ version, notes: requiredText });
-export const approveSchema = z.object({ version, remarks: optionalText });
-export const rejectSchema = z.object({ version, reason: requiredText });
-export const partialApproveSchema = z.object({
+export const inspectSchema = z.strictObject({ version, notes: requiredText });
+export const approveSchema = z.strictObject({ version, remarks: optionalText });
+export const rejectSchema = z.strictObject({ version, reason: requiredText });
+export const partialApproveSchema = z.strictObject({
   version,
   approvedFrom: chainageSchema,
   approvedTo: chainageSchema,
   reason: requiredText,
 });
-export const resubmitSchema = z.object({ version });
+export const resubmitSchema = z.strictObject({ version });
 
 const statusListSchema = z
   .string()
@@ -82,11 +84,11 @@ const sortSchema = z
 export const listQuerySchema = z
   .object({
     packageId: z.coerce.number().int().positive().optional(),
-    layerCode: z.string().trim().min(1).optional(),
+    layerCode: z.string().trim().min(1).max(MAX_CODE_LENGTH).optional(),
     status: statusListSchema.optional(),
     from: chainageQuerySchema.optional(),
     to: chainageQuerySchema.optional(),
-    q: z.string().trim().optional(),
+    q: z.string().trim().max(MAX_SEARCH_LENGTH).optional(),
     assignedTo: z.literal('me').optional(),
     ...pageFields,
     sort: sortSchema,

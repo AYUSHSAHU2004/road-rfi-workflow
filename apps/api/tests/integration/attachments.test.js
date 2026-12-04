@@ -215,6 +215,26 @@ describe('upload', () => {
     expect(await storedFiles()).toEqual([]);
     expect(await countRows()).toBe(0);
   });
+
+  test('an RFI has at most 20 files; files over the limit are refused and not kept', async () => {
+    const rfi = await make('DRAFT');
+    const rows = Array.from({ length: 19 }, (_, i) => ({
+      rfi_id: rfi.id,
+      original_name: `old-${i}.png`,
+      stored_name: `old-${i}.png`,
+      mime: 'image/png',
+      size_bytes: 10,
+      uploaded_by: contractor.id,
+    }));
+    await db('rfi_attachments').insert(rows);
+
+    const res = await upload(rfi, contractor, png('a.png'), png('b.png'));
+    expect(errorOf(res)).toEqual([422, 'TOO_MANY_FILES']);
+    expect(res.body.message).toBe('An RFI can have at most 20 files; 1 more can be added');
+    expect(await storedFiles()).toEqual([]);
+    expect((await upload(rfi, contractor, png())).status).toBe(201);
+    expect(await countRows()).toBe(20);
+  });
 });
 
 describe('who may upload', () => {

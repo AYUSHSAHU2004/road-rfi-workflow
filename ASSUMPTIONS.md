@@ -130,3 +130,10 @@
 128. Revoking flags the live RFIs (submitted to approved) of every higher layer that overlap the revoked part. An RFI flagged again keeps its first at_risk_since. Drafts and rejected RFIs are not flagged; they meet the layer rule on submit.
 129. A REVOKED RFI is not live, so a new RFI of the same layer can be raised on the stretch at once. Its range counts as not approved.
 130. On the strip, AT_RISK wins over every other status of a segment; REVOKED is drawn only where nothing live or approved lies on top of it.
+131. Unknown fields in a request body are refused (400, named per field) instead of ignored, so a client cannot believe it set something it did not. Query strings stay lenient.
+132. An Idempotency-Key belongs to one user and one route and lives 24 hours. A repeat gets the stored answer, also a stored refusal (4xx); a 5xx is not stored, so the same key can be tried again. The body of a repeat is not compared with the first one.
+133. Logout ends the refresh token of that browser only; other devices of the user stay logged in. Refresh tokens issued before Phase 24 have no id and are refused once.
+134. When the assigned engineer of a SCHEDULED or INSPECTED RFI is deactivated, any engineer of the package may take the next step and becomes the assigned engineer; this is audited. An active assigned engineer still keeps the RFI.
+135. An RFI has at most 20 files (MAX_FILES_PER_RFI); a request over the limit keeps none of its files.
+136. The general rate limit is 300 requests a minute per IP address (API_RATE_LIMIT); several users behind one office address share it. The health check is not counted.
+137. With NODE_ENV=production and DEMO_MODE=false the API does not start with the public secrets of docker-compose.yml; the demo (DEMO_MODE=true) may use them.
