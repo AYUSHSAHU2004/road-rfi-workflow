@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 26
+- **Current phase:** Complete — ready for submission
 - **Last updated:** 2026-12-04
-- **Next step:** Phase 26 — README, ASSUMPTIONS, DEMO script, slide notes
+- **Next step:** take the screenshots listed in `docs/images/README.md`, replace `<owner>/<repo>` in the README badge, push and check that CI is green
 - **Blockers:** none
 - **Variant assigned by Rodic:** none was assigned; built **B — Revoked approval** (main, always on) and **D — Minimum length** (bonus, switch in Admin → Variants, off by default)
 
@@ -54,7 +54,7 @@
 - [x] Phase 23 — Assigned variant (B, plus D behind a switch)
 - [x] Phase 24 — Security and robustness hardening
 - [x] Phase 25 — Test completion, CI, fresh-clone check
-- [ ] Phase 26 — README, ASSUMPTIONS, DEMO script, slide notes
+- [x] Phase 26 — README, ASSUMPTIONS, DEMO script, slide notes
 
 ---
 
@@ -119,70 +119,8 @@ Demo logins (password `demo123`):
 
 ## API reference
 
-Backend complete; frontend phases must only use endpoints in this list. Base path `/api/v1`. Bodies and answers are JSON unless noted; the exact fields are in the log entry of the phase.
-
-- **Login:** every endpoint except the first four needs `Authorization: Bearer <accessToken>`. "all" = every logged-in user.
-- **Scope:** contractors see the packages of their company, engineers and PMs those they are assigned to, admins all. Anything outside is 404.
-- **Errors:** always `{ code, message, details }`. Everywhere possible: 400 `VALIDATION_ERROR` (`details.fields: [{ field, message }]`; an unknown body field is `"is not a known field"`), `INVALID_JSON`, `INVALID_TEXT`; 401 `UNAUTHENTICATED`, `TOKEN_EXPIRED`, `ACCOUNT_DISABLED`; 403 `FORBIDDEN_ROLE`; 404 `NOT_FOUND`; 409 `CONCURRENT_CHANGE`, `DUPLICATE`; 413 `PAYLOAD_TOO_LARGE`; 429 `TOO_MANY_REQUESTS` (300 a minute per IP); 500 `INTERNAL_ERROR`.
-- **Idempotency (Phase 24):** submit, resubmit, schedule, inspect, approve, reject, partial-approve and revoke take an optional `Idempotency-Key` header; a repeat gets the stored answer with `Idempotent-Replayed: true`. Errors: 400 `INVALID_IDEMPOTENCY_KEY`, 409 `REQUEST_IN_PROGRESS`, 422 `IDEMPOTENCY_KEY_REUSED`.
-- **Lists:** `{ items }`; with pages `{ items, page, pageSize, total }` (pageSize 20, at most 100).
-
-| Method | Path | Roles | Purpose | Phase |
-| --- | --- | --- | --- | --- |
-| GET | /health | public | API and database state | 2 |
-| POST | /auth/login | public | `{ email, password }` -> access token, user, refresh cookie; 5 per minute and IP | 9 |
-| POST | /auth/refresh | cookie | new access token | 9 |
-| POST | /auth/logout | public | ends the refresh token of the cookie and clears it | 9, 24 |
-| GET | /me | all | current user with company and packages | 9 |
-| GET | /layers | all | layers from the bottom up | 16 |
-| GET | /packages | all | visible packages with bounds and contractor | 16 |
-| GET | /packages/:id | all | one package | 16 |
-| GET | /engineers?packageId= | all | active engineers of a package | 16 |
-| GET | /rfis | all | list: packageId, layerCode, status, from, to, q, page, pageSize, sort; assignedTo=me; rows with `actionNeeded` and `overdue`; sort `action_needed:desc` or `overdue:desc` puts them first | 10, 18, 19 |
-| GET | /rfis/:id | all | details, revisionChain, parent, allowedActions | 10, 12 |
-| GET | /rfis/:id/audit | all | history of one RFI, newest first | 10 |
-| POST | /rfis | CONTRACTOR | create a draft | 10 |
-| PUT | /rfis/:id | CONTRACTOR | edit a draft | 10 |
-| DELETE | /rfis/:id | CONTRACTOR | delete a draft | 10 |
-| POST | /rfis/:id/submit | CONTRACTOR | submit; layer and overlap rules | 11 |
-| POST | /rfis/:id/resubmit | CONTRACTOR | `{ version }` -> new draft revision of a rejected RFI | 12 |
-| POST | /rfis/:id/schedule | ENGINEER | `{ version, scheduledAt, note? }` | 12 |
-| POST | /rfis/:id/inspect | assigned ENGINEER | `{ version, notes }` | 12 |
-| POST | /rfis/:id/approve | assigned ENGINEER | `{ version, remarks? }` | 12 |
-| POST | /rfis/:id/reject | assigned ENGINEER | `{ version, reason }` | 12 |
-| POST | /rfis/:id/partial-approve | assigned ENGINEER | `{ version, approvedFrom, approvedTo, reason }` -> approved, remainders | 13 |
-| GET | /rfis/:id/attachments | all | list and `canUpload` | 13 |
-| POST | /rfis/:id/attachments | CONTRACTOR, assigned ENGINEER | multipart `files`: 5 x 10 MB JPEG, PNG, PDF; at most 20 per RFI (422 `TOO_MANY_FILES`) | 13, 24 |
-| GET | /attachments/:attachmentId/download | all | the file; fetch it as a blob | 13 |
-| DELETE | /attachments/:attachmentId | uploader | delete a file | 13 |
-| GET | /packages/:id/progress?asOn= | all | km done and km at risk per layer | 14, 23 |
-| GET | /packages/:id/strip | all | segments with status per layer | 14 |
-| GET | /packages/:id/strip/rfis?layer=&from=&to= | all | RFIs on a stretch | 14 |
-| GET | /packages/:id/planned-vs-actual?asOn= | PM, ADMIN, ENGINEER | monthly curve and days behind per layer, as on a day (default today) | 15, 20 |
-| GET | /packages/:id/stuck | PM, ADMIN, ENGINEER | idle stretches and waiting RFIs | 15 |
-| GET | /packages/:id/summary | PM, ADMIN, ENGINEER | open by status, overdue, rejected, approved this week, at risk | 16, 23 |
-| GET | /plans?packageId=&month= | PM, ADMIN, ENGINEER | plan values for the grid | 15 |
-| POST | /plans/upload | PM, ADMIN | CSV in `file`, or `{ rows }`; all or nothing | 15 |
-| GET | /admin/companies | ADMIN | list | 16 |
-| POST | /admin/companies | ADMIN | `{ name, type }` | 16 |
-| PUT | /admin/companies/:id | ADMIN | `{ name?, type? }` | 16 |
-| GET | /admin/packages | ADMIN | list | 16 |
-| POST | /admin/packages | ADMIN | `{ code, name, startCh, endCh, contractorCompanyId }` | 16 |
-| PUT | /admin/packages/:id | ADMIN | the same fields, all optional | 16 |
-| GET | /admin/layers | ADMIN | list | 16 |
-| POST | /admin/layers | ADMIN | `{ code, name, curingHours? }`; only without RFIs | 16 |
-| PUT | /admin/layers/:id | ADMIN | `{ name?, curingHours?, seq? }`; seq only without RFIs | 16 |
-| GET | /admin/users?role=&companyId=&active=&q= | ADMIN | list with companies and packages | 16 |
-| POST | /admin/users | ADMIN | `{ name, email, role, companyId }` -> user, temporaryPassword | 16 |
-| PUT | /admin/users/:id | ADMIN | `{ name?, role?, companyId?, active? }` | 16 |
-| PUT | /admin/users/:id/packages | ADMIN | `{ packageIds }` replaces the assignments | 16 |
-| POST | /admin/users/:id/reset-password | ADMIN | temporaryPassword | 16 |
-| GET | /admin/audit?entity=&entityId=&actorId=&action=&from=&to=&page=&pageSize= | ADMIN | whole audit log, newest first; IST days | 16 |
-| POST | /admin/reset-demo | ADMIN | `{ confirm: "RESET" }`; 404 unless DEMO_MODE=true | 16 |
-| GET | /variants | all | switches: `{ items: [{ code, name, description, enabled, updatedAt }] }` | 23 |
-| PUT | /admin/variants/:code | ADMIN | `{ enabled }` for B or D; audited | 23 |
-| POST | /rfis/check | CONTRACTOR | `{ packageId, layerCode, chFrom, chTo, rfiId? }` -> `{ lengthM, problems, minimumLength }`; the submit rules without saving | 23 |
-| POST | /rfis/:id/revoke | ENGINEER of the package | variant B: `{ version, labTestRef, reason, revokedFrom?, revokedTo? }` -> revoked, approved (parts kept), atRisk | 23 |
+Moved to **[docs/API.md](docs/API.md)** in Phase 26 (every endpoint with roles, body, success and
+errors, the error shape and all error codes). Frontend changes must only use endpoints listed there.
 
 ---
 
@@ -1055,6 +993,24 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
   - Web tests: dates come from `TEST_NOW` in `tests/setup.js`; use `useTestClock()` after faking timers in a test.
   - A Node 20 run of all CI commands was started at the end of the phase; check its result if CI is not green.
 
+### Phase 26 — Documentation and demo preparation
+
+- **Status:** done
+- **Date:** 2026-12-04
+- **Docs produced:**
+  - `README.md` rewritten: summary, CI badge, strip screenshot, quick start with URLs, demo logins (role and what each can do) and the reset note, host development commands, the panel scenario (UI steps and `npm run test:panel` output), architecture (Mermaid flowchart, folder tree, routes → controller → service → repo), data model (Mermaid erDiagram of all 15 tables, why integer metres and half-open ranges, the EXCLUDE constraint and audit trigger SQL), business rules (state machine, layer rule, overlap rule, partial approval, revisions and numbering, progress, strip priority, planned vs actual and days behind, stuck stretches, version column, audit trail), the variant, API overview, security, testing with numbers, stack choice, assumptions link, what I'd do next.
+  - `docs/API.md`: every endpoint (method, path, roles, body/query, success, errors), conventions, error shape, all error codes by status, the RFI object. The API table was moved out of PROGRESS.md (a pointer stays).
+  - `DEMO.md`: pre-demo checklist, 4-minute click-by-click script with timings and lines to say, six "live change" recipes with exact files (idle threshold, new status, new form field, Sunday block, strip colours, stuck column).
+  - `SLIDES.md`: 12 slides with title, bullets and a suggested visual each.
+  - `ASSUMPTIONS.md`: 137 entries cleaned into 102, one line each, grouped by topic (chainage and time, users and access, drafts and submit, workflow and revisions, progress and dashboard, plans and stuck, attachments, admin/seeds/audit, variants, platform). Outdated entries were updated (strip statuses with AT_RISK and REVOKED, take-over by another engineer, database retry at startup, no curing hours) and duplicates merged; older log entries refer to the old numbers.
+  - `docs/images/README.md`: the screenshots to take and their file names.
+- **Cleanup:** no TODO or FIXME left in code; `.env.example` matches every key of `config.js`; all root scripts are in the README (`dev`, `test`, `test:e2e`, `test:coverage`, `test:panel`, `lint`, `format`); "Open issues" lost the DEMO notes (now in DEMO.md) and the proposed assumptions (now in ASSUMPTIONS.md). `test:panel` now passes the file before `--reporters` (Jest read the path as a reporter; found in the Node 20 run of Phase 25).
+- **Screenshots still to take** (`docs/images/`): `strip-view.png`, `refused-wmm.png`, `partial-approve.png`, `two-engineers.png`, `dashboard.png`, `revoke-at-risk.png`, `panel-test.png` — see `docs/images/README.md`. Until then the README image shows as a broken link.
+- **Not checked here:** the Mermaid diagrams render on GitHub (no local renderer allowed); check the README on GitHub after the push.
+- **Final test counts:** 1143 unit tests (shared 518, API 144, web 481) and 763 API integration tests, all passing (Phase 25, also on Node 20 in Linux). Coverage: shared 100 %, API 99.7 % statements / 98.8 % branches (merged), web 97.3 % / 93.6 %.
+- **Left in "Open issues":** dev-machine notes (Windows Postgres on 5432, OneDrive placeholders, Docker IPv6), `npm audit` (26 moderate, dev-only), deployment notes (demo secrets, owner role, COOKIE_SECURE, demo reset), no virus scan of uploads, demo reset under heavy load, no own-password change, 15-minute access token after logout elsewhere, PHASE_PROMPTS.md missing.
+- **Notes for next chat:** the project is complete. For a change, follow the recipes in DEMO.md, keep docs/API.md in sync with the routes, and run `npm run test:coverage` before committing.
+
 ---
 
 ## Open issues / TODO (running list)
@@ -1067,13 +1023,11 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 - Deployment: the API connects as the database owner, who could drop the audit triggers. For a real deployment use a second role without ownership.
 - Deployment: Docker Compose sets `COOKIE_SECURE=false` because it serves plain http; set it to true behind https.
 - Uploaded files are checked by type, extension and first bytes, not scanned for viruses.
-- DEMO notes (for DEMO.md, Phase 26): PKG-1 = panel package (WMM/DBM/BC empty), PKG-2 = realistic data. Reset with `docker compose down -v` shortly before the demo, so the dates are fresh. Use PKG-2 for dashboard, strip view and planned vs actual. The stuck list of PKG-1 shows GSB 0+000 to 3+000, because the package has no WMM yet.
 - Deployment: `POST /admin/reset-demo` deletes everything, also the audit log, when DEMO_MODE is true, which Docker Compose sets by default. A real deployment must set `DEMO_MODE=false`.
 - Demo reset under heavy load: requests that wait more than 5 s for a database connection (pool of 10) get 500 while a reset runs. Demo only.
 - Users cannot change their own password yet; a temporary password stays valid (feature, not done).
 - An access token stays valid for up to 15 minutes after a logout or a deactivation of another session; requests check the account on every call, so a deactivated user is stopped at once.
 - PHASE_PROMPTS.md (named in the original template) is not in the repo.
-- Assumptions proposed in chat, to confirm and copy to ASSUMPTIONS.md in their phases: (a) partial approval shrinks the RFI's range to the approved part, the original stays in the audit log; (b) one revision counter per base number, leftovers R1 and R2, then resubmitting R1 gives R3; (c) the layer-below check uses merged approved ranges, EMB has no layer below; (d) overlap and layer rules are checked on submit, not for drafts.
 
 ---
 
