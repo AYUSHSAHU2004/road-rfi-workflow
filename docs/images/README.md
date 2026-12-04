@@ -5,7 +5,7 @@ PNG files used by README.md and SLIDES.md. Capture them after a demo reset, brow
 
 | File | Login | What to show |
 | --- | --- | --- |
-| `strip-view.png` | pm@demo.com | Strip view of **PKG-2**, whole package, legend visible (README top, slide 8) |
+| `strip-view.png` | done | The app's PNG export of the **PKG-2** strip (README top, slide 8); to redo it, Strip view → Export PNG |
 | `refused-wmm.png` | contractor1@demo.com | New RFI on PKG-1, WMM 10+000–11+000: yellow "would be refused" box with the red gap in the mini strip (slide 5) |
 | `partial-approve.png` | engineer1@demo.com | Partly approve dialog of PKG-1/WMM/0001 at 10+000–10+300 with the preview sentence (slide 6) |
 | `two-engineers.png` | engineer1 + engineer2 | Two windows side by side: one approved, one with the "already approved by …" banner (slide 7) |

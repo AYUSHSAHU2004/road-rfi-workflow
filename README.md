@@ -1,6 +1,6 @@
 # RFI Workflow with Layer-wise Progress
 
-[![CI](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)](https://github.com/<owner>/<repo>/actions/workflows/ci.yml)
+[![CI](https://github.com/AYUSHSAHU2004/road-rfi-workflow/actions/workflows/ci.yml/badge.svg)](https://github.com/AYUSHSAHU2004/road-rfi-workflow/actions/workflows/ci.yml)
 
 A web app for road construction in which **approved inspections are the only source of progress**.
 Contractors raise a Request for Inspection (RFI) for a stretch of one layer (EMB → SG → GSB → WMM →
