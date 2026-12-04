@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
+import { clock } from '../../src/common/clock.js';
 import { db } from '../../src/db/knex.js';
 import { bearer } from '../helpers/auth.js';
 import {
@@ -10,6 +11,8 @@ import {
   makeUser,
 } from '../helpers/factories.js';
 import { closeDb, resetDb } from '../helpers/testDb.js';
+
+const NOW = new Date('2026-12-01T08:32:00Z');
 
 const app = createApp();
 
@@ -26,7 +29,7 @@ const errorOf = ({ status, body }) => [status, body.code];
 const make = (layer, from, to, status, fields = {}) =>
   makeRfi({ pkg, layer, from, to, status, raisedBy: contractor, ...fields });
 const approved = (layer, from, to) =>
-  make(layer, from, to, 'APPROVED', { decided_at: new Date(), decided_by: engineer.id });
+  make(layer, from, to, 'APPROVED', { decided_at: clock.now(), decided_by: engineer.id });
 
 const switchMinimumLength = (enabled) =>
   db('variant_settings').where({ code: 'D' }).update({ enabled });
@@ -39,6 +42,7 @@ async function submitGsb(from, to) {
 
 beforeEach(async () => {
   await resetDb();
+  clock.setNow(NOW);
   await Promise.all(['EMB', 'SG', 'GSB', 'WMM'].map(getLayer));
   pkg = await makePackage();
   contractor = await makeUser({ company_id: pkg.contractor_company_id });
@@ -49,6 +53,7 @@ beforeEach(async () => {
   await switchMinimumLength(true);
 });
 
+afterEach(() => clock.reset());
 afterAll(closeDb);
 
 describe('minimum length', () => {
@@ -227,5 +232,26 @@ describe('variant switches', () => {
       'B true',
       'D false',
     ]);
+  });
+
+  test('without stored switches each variant has its default, also for the rules', async () => {
+    await resetDb();
+    await db('variant_settings').del();
+    const user = await makeUser();
+    const { body } = await send('get', '/variants', user);
+    expect(
+      body.items.map(({ code, enabled, updatedAt }) => `${code} ${enabled} ${updatedAt}`),
+    ).toEqual(['B true null', 'D false null']);
+    // D is off by default: a 60 m RFI passes the check.
+    const pkg = await makePackage();
+    const short = await makeUser({ company_id: pkg.contractor_company_id });
+    await getLayer('EMB');
+    const check = await send('post', '/rfis/check', short, {
+      packageId: pkg.id,
+      layerCode: 'EMB',
+      chFrom: '1+000',
+      chTo: '1+060',
+    });
+    expect(check.body).toMatchObject({ lengthM: 60, problems: [], minimumLength: null });
   });
 });

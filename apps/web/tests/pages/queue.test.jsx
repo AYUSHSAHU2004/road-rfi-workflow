@@ -2,9 +2,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { tokenStore } from '../../src/api/tokenStore.js';
 import { currentPath, jsonResponse, makeUser, mockApi, renderApp } from '../helpers/renderApp.jsx';
 import { answersFor, makeRfi } from '../helpers/rfis.js';
+import { TEST_NOW } from '../setup.js';
 
 const HOUR = 3_600_000;
-const ago = (hours) => new Date(Date.now() - hours * HOUR).toISOString();
+const ago = (hours) => new Date(TEST_NOW.getTime() - hours * HOUR).toISOString();
 
 const row = (id, changes) =>
   makeRfi({ id, displayNo: `PKG-1/GSB/00${id}`, submittedAt: ago(10), version: id, ...changes });
@@ -16,7 +17,7 @@ const TO_SCHEDULE = [
 ];
 const SCHEDULED = [
   row(21, { status: 'SCHEDULED', overdue: true, scheduledAt: ago(30) }),
-  row(22, { status: 'SCHEDULED', scheduledAt: new Date().toISOString() }),
+  row(22, { status: 'SCHEDULED', scheduledAt: TEST_NOW.toISOString() }),
   row(23, { status: 'SCHEDULED', scheduledAt: ago(-48) }),
 ];
 const TO_DECIDE = [row(31, { status: 'INSPECTED', inspectionNotes: 'All fine' })];

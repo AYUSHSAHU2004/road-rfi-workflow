@@ -32,6 +32,7 @@ beforeAll(() => import('../src/pages/dashboard/DashboardPage.jsx'), 60_000);
 afterEach(() => {
   tokenStore.clear();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('start', () => {
@@ -76,6 +77,34 @@ describe('login', () => {
     ...answersFor(makeDraft(), user),
     ...LOGGED_OUT,
     'POST /auth/login': [200, { accessToken: 'token', user }],
+  });
+
+  test('a demo build offers one-click logins with the demo password', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'true');
+    const fetchMock = mockApi(loginAs(makeUser('PM', 'Priya')));
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: 'Project manager' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Dashboard' }, { timeout: 15_000 }),
+    ).toBeInTheDocument();
+    const [, { body }] = fetchMock.mock.calls.find(([url]) => url.endsWith('/auth/login'));
+    expect(JSON.parse(body)).toEqual({ email: 'pm@demo.com', password: 'demo123' });
+  });
+
+  test('other builds show no demo logins', async () => {
+    mockApi(LOGGED_OUT);
+    renderApp('/login');
+    await screen.findByLabelText('Email');
+    expect(screen.queryByRole('heading', { name: 'Demo accounts' })).not.toBeInTheDocument();
+  });
+
+  test.each([
+    ['/', 'ENGINEER', '/queue?pkg=PKG-1'],
+    ['/admin', 'ADMIN', '/admin/users?pkg=PKG-1'],
+  ])('%s sends a %s to their home page', async (path, role, target) => {
+    mockApi(answersFor(makeDraft(), makeUser(role)));
+    renderApp(path);
+    await waitFor(() => expect(currentPath()).toBe(target));
   });
 
   test.each([

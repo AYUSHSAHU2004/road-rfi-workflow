@@ -5,6 +5,21 @@ import { configure } from '@testing-library/react';
 // opens a split-off page also loads its code.
 configure({ asyncUtilTimeout: 15_000 });
 
+/**
+ * Every test starts on the same day and time (2 Dec 2026, 10:00 IST), so dates, ages and "today"
+ * do not depend on when the tests run. Only Date is replaced; the clock goes on running, and
+ * timers stay real unless a test fakes them itself.
+ */
+export const TEST_NOW = new Date('2026-12-02T04:30:00.000Z');
+
+/** Puts the date back on the test clock, also after a test that faked its own timers. */
+export function useTestClock(now = TEST_NOW) {
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true, now });
+}
+
+beforeEach(() => useTestClock());
+afterEach(() => vi.useRealTimers());
+
 // jsdom has no pointer events; mouse events carry the same coordinates and buttons.
 if (!window.PointerEvent) {
   window.PointerEvent = class PointerEvent extends MouseEvent {

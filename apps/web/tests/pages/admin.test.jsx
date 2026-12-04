@@ -231,6 +231,17 @@ test('layers are renamed in place', async () => {
   expect(screen.queryByRole('columnheader', { name: 'Curing hours' })).not.toBeInTheDocument();
 });
 
+test('a refused rename stays open with the message, and can be sent again', async () => {
+  openAdmin('/admin/layers', {
+    'PUT /admin/layers/3': refusal(409, 'DUPLICATE', 'A layer with this name already exists'),
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Rename GSB' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('A layer with this name already exists')).toBeInTheDocument();
+  expect(screen.getByLabelText('Name of GSB')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+});
+
 describe('audit log', () => {
   const ENTRIES = [
     {

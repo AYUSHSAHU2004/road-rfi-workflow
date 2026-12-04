@@ -25,7 +25,8 @@ function describeGap(actualKm, plannedKm) {
   return `${formatKmValue(Math.abs(gap))} ${gap < 0 ? 'behind' : 'ahead of'} plan`;
 }
 
-function ChartTooltip({ active, payload }) {
+/** The values of one month under the pointer. */
+export function ChartTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
   const { label, plannedKm, actualKm } = payload[0].payload;
   return (

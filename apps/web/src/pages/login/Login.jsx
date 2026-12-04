@@ -8,8 +8,6 @@ import { canOpen, homePath } from '../../routes.js';
 import DemoAccounts from './DemoAccounts.jsx';
 import LoginForm from './LoginForm.jsx';
 
-const IS_DEMO = import.meta.env.VITE_DEMO_MODE === 'true';
-
 /** The page that was asked for before the login, if this user may open it, or their home page. */
 function findTarget(user, from) {
   return from && canOpen(from.pathname, user.role) ? from : homePath(user.role);
@@ -23,6 +21,8 @@ export default function Login() {
   const [error, setError] = useState(null);
 
   if (user) return <Navigate to={findTarget(user, state?.from)} replace />;
+  // Read at render, like the demo reset, so a test can switch it.
+  const isDemo = import.meta.env.VITE_DEMO_MODE === 'true';
 
   const handleLogin = async (email, password) => {
     setIsLoading(true);
@@ -52,7 +52,7 @@ export default function Login() {
           <ErrorBanner error={error} />
           <LoginForm loading={isLoading} onSubmit={handleLogin} />
         </div>
-        {IS_DEMO && <DemoAccounts disabled={isLoading} onLogin={handleLogin} />}
+        {isDemo && <DemoAccounts disabled={isLoading} onLogin={handleLogin} />}
       </div>
     </main>
   );

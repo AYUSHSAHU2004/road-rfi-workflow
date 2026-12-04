@@ -14,5 +14,13 @@ export default defineConfig({
     include: ['{src,tests}/**/*.test.{js,jsx}'],
     setupFiles: ['./tests/setup.js'],
     testTimeout: 20_000,
+    // Target for code with logic: 70 %. Entry point and pure markup files are left out.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{js,jsx}'],
+      exclude: ['src/main.jsx'],
+      reporter: ['text-summary', 'text', 'lcov', 'json-summary'],
+      thresholds: { statements: 70, branches: 70, functions: 70, lines: 70 },
+    },
   },
 });

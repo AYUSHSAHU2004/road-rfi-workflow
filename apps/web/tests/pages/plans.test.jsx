@@ -5,8 +5,9 @@ import { readText } from '../../src/lib/files.js';
 import { jsonResponse, makeUser, mockApi, renderApp, sessionOf } from '../helpers/renderApp.jsx';
 import { bodyOf, LAYERS } from '../helpers/rfis.js';
 import { STRIP_PACKAGES } from '../helpers/strip.js';
+import { TEST_NOW } from '../setup.js';
 
-const MONTH = toDateIST(new Date()).slice(0, 7);
+const MONTH = toDateIST(TEST_NOW).slice(0, 7);
 const CSV = [
   'package,layer,month,planned_km',
   'PKG-1,GSB,2026-07,1.5',

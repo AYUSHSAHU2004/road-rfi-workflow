@@ -8,9 +8,9 @@
 
 ## Current status
 
-- **Current phase:** 25
+- **Current phase:** 26
 - **Last updated:** 2026-12-04
-- **Next step:** Phase 25 — Test completion, CI, fresh-clone check
+- **Next step:** Phase 26 — README, ASSUMPTIONS, DEMO script, slide notes
 - **Blockers:** none
 - **Variant assigned by Rodic:** none was assigned; built **B — Revoked approval** (main, always on) and **D — Minimum length** (bonus, switch in Admin → Variants, off by default)
 
@@ -53,7 +53,7 @@
 **Variant + finish**
 - [x] Phase 23 — Assigned variant (B, plus D behind a switch)
 - [x] Phase 24 — Security and robustness hardening
-- [ ] Phase 25 — Test completion, CI, fresh-clone check
+- [x] Phase 25 — Test completion, CI, fresh-clone check
 - [ ] Phase 26 — README, ASSUMPTIONS, DEMO script, slide notes
 
 ---
@@ -99,7 +99,7 @@ npm run dev -w @rfi/web      # web only, http://localhost:3000, proxies /api to 
 npm test                     # unit tests
 npm run migrate -w @rfi/api  # migrations from the host, needs .env
 npm run seed -w @rfi/api     # demo data from the host; does nothing if it is already there
-npm run test:coverage        # coverage of the shared functions (min. 95%, state machine 100%)
+npm run test:coverage        # coverage of all workspaces (shared 95%, api 85% unit+integration, web 70%; needs Docker)
 npm run test:e2e             # integration tests (needs Docker)
 npm run test:panel           # only the panel scenario, one line per step (needs Docker)
 ```
@@ -1024,7 +1024,7 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 - **Files changed:** API `app.js` (limiter, health log), `server.js`, `config.js` (MAX_FILES_PER_RFI, API_RATE_LIMIT, DB_CONNECT_ATTEMPTS, secret guard), `knexfile.js` (log), `common/{schemas,errorHandler,tokens}.js`, all `*.schemas.js`, rfi/variant/admin/attachments routes, `auth.service.js`/`auth.controller.js`, `rfi.repo.js`, `rfi.service.js`, `rfi.partial.service.js`, `rules/assignmentRule.js`, `attachments.service.js`; web `AuthProvider.jsx`, `api/rfis.js`, `UsersPage.jsx`, `LayersAdminPage.jsx`, `nginx.conf`; `docker-compose.yml`, `.env.example`; tests auth, attachments, rfi, rfi.workflow, schema, resetDemo, config, App, engineerActions.
 - **API endpoints added:** none. Header `Idempotency-Key` on the decision endpoints.
 - **DB changes (migrations):** `015_hardening.js`: `idempotency_keys` (key, user_id, route, status_code, response_body jsonb, created_at; unique key+user; index created_at) and `revoked_refresh_tokens` (jti primary key, expires_at).
-- **Tests:** __TESTS__
+- **Tests:** 1129 unit tests (API 144, web 467, shared 518) — `npm test`; 772 integration tests (new: `security.test.js`, `idempotency.test.js`, `isolation.test.js`, and tests in auth, attachments, rfi.workflow; `rfi.test.js` now expects unknown fields to be refused) — `npm run test:e2e`. In a `node:20` container: lint, Prettier, all unit tests, the web build and 771 integration tests passed (the 5xx idempotency test was added after it and passed locally). 18 deliberate mistakes (copy outside OneDrive), all caught: replay off, key reuse across routes, 5xx stored, abandoned rows never taken over, approve and admin update bodies not strict, unknown fields not named, logout not ending the token, no take-over, take-over without reassigning, one file over the cap, health counted by the limiter, scope check removed from RFIs, public secrets accepted, sleep after the last try, pool closed before requests finish, own logout heard in the same tab, no key sent with decisions.
 - **How to verify manually** (done with Docker on 2026-12-04):
   1. `curl -sI http://127.0.0.1:3000/` shows the CSP and the other headers; the API port answers only on 127.0.0.1.
   2. As engineer1, approve an INSPECTED RFI twice with `Idempotency-Key: live-check-0001`: both 200, the second with `Idempotent-Replayed: true`; with another key 409 STALE_RFI; with `"status": "X"` in the body 400 "status is not a known field".
@@ -1035,6 +1035,25 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
   - New decision endpoints must get `idempotent` after their validation, and new body schemas must be `z.strictObject`.
   - Tests set `API_RATE_LIMIT` to 1000000 (`tests/setupEnv.js`); `createApp({ apiRateLimit })` sets it per app.
   - `isolation.test.js` lists the GET routes with ids; add new ones there.
+
+### Phase 25 — Test completion, coverage, CI, fresh-clone check
+
+- **Status:** done (CI green to be confirmed after the push)
+- **Date:** 2026-12-04
+- **Coverage** (`npm run test:coverage`; each workspace fails below its target):
+  - packages/shared: 100 % statements, branches, functions and lines (target 95 %, state machine 100 %).
+  - apps/api, unit + integration merged (`jest.coverage.config.js`, both projects, v8): 99.66 % statements, 98.78 % branches, 99.77 % functions (target 85 % for `src/modules` and `src/common`). Below 85 % per file: `common/logger.js` (pretty printing only in development) and the branch of `variantSettings.js` without stored rows, now tested.
+  - apps/web (Vitest, `@vitest/coverage-v8`, approved by the user): 97.28 % statements, 93.55 % branches (target 70 %). Files that were below 70 % and what was added: `lib/idempotencyKey.js` (fallback without randomUUID), `PlanChart.jsx` (tooltip text, exported `ChartTooltip`), `DemoAccounts.jsx`/`Login.jsx` (one-click demo login; the flag is now read at render), `App.jsx` (home redirect of / and /admin), `RfiNotFound.jsx` (a 500 is not "not found"), `LayersAdminPage.jsx` (refused rename). Dead code removed: `useVariants().isEnabled`.
+- **Test hygiene:** web tests run on a fixed date (`tests/setup.js`, 2 Dec 2026 10:00 IST, only Date faked); the 400 ms sleep in the RFI list test became controlled timers; shutdown tests wait on events, not timers; the variant D tests pin the clock. Order: web passes with `--sequence.shuffle`, API with `--randomize` after fixes: `seed.test.js` blocks each start from their own database, the migrations test starts from a fresh one, the panel scenario is one test per run whose steps run in order, and the demo-reset race test sends 6 reads + 2 resets (fits the pool of 10). Seed-based tests (seed, panel, isolation, reset) use the real day on purpose, because the demo data is dated relative to today. `waitForBlockedQueries` polls for a condition, it is not a sleep.
+- **Speed:** integration tests 96 s (Jest), 1 min 48 s with the container start (target 2 min).
+- **CI** (`.github/workflows/ci.yml`, push and pull_request, Node 20, npm cache, a newer push cancels the old run): `lint` (ESLint and Prettier), `test-unit` (shared and web coverage with targets, API unit tests with coverage; coverage uploaded as artifact `coverage-unit`), `test-integration` (API unit + integration with merged coverage and target, Testcontainers on the runner's Docker; artifact `coverage-api`), `docker` (`docker compose build`, no push). README has the badge with `<owner>/<repo>` — replace it with `AYUSHSAHU2004/road-rfi-workflow`.
+- **Fresh-clone check** (2026-12-04, copy of the git files without node_modules, .env or volumes): `docker compose down -v`, then `docker compose up --build` with the default ports: all three containers healthy in 57 s (cached layers). Web loads, demo account buttons work, panel by hand: WMM 10+000–11+000 refused live and on submit with "GSB not approved on 10+500 to 10+700"; 10+000–10+500 submitted as PKG-1/WMM/0001, scheduled, inspected, partly approved 10+000–10+300 with R1 10+300–10+500; WMM km done 0.3. Logs: no warnings or errors (only Postgres' first-start notes and the migration/seed lines). No manual step was needed.
+- **Panel test alone:** `npm run test:panel` runs only `tests/integration/panelScenario.e2e.test.js` with the summary reporter: a title line and six `[PASS] Step n` lines per run (default switches, and variant D on), then the summary.
+- **Tests:** unit 1143 (shared 518, API 144, web 481), integration 763 (the 12 panel step tests became 2 ordered tests; +1 variant default test).
+- **Notes for next chat:**
+  - Run `npm run test:coverage` before a commit that adds code; the targets fail the CI.
+  - Web tests: dates come from `TEST_NOW` in `tests/setup.js`; use `useTestClock()` after faking timers in a test.
+  - A Node 20 run of all CI commands was started at the end of the phase; check its result if CI is not green.
 
 ---
 
@@ -1050,6 +1069,7 @@ Backend complete; frontend phases must only use endpoints in this list. Base pat
 - Uploaded files are checked by type, extension and first bytes, not scanned for viruses.
 - DEMO notes (for DEMO.md, Phase 26): PKG-1 = panel package (WMM/DBM/BC empty), PKG-2 = realistic data. Reset with `docker compose down -v` shortly before the demo, so the dates are fresh. Use PKG-2 for dashboard, strip view and planned vs actual. The stuck list of PKG-1 shows GSB 0+000 to 3+000, because the package has no WMM yet.
 - Deployment: `POST /admin/reset-demo` deletes everything, also the audit log, when DEMO_MODE is true, which Docker Compose sets by default. A real deployment must set `DEMO_MODE=false`.
+- Demo reset under heavy load: requests that wait more than 5 s for a database connection (pool of 10) get 500 while a reset runs. Demo only.
 - Users cannot change their own password yet; a temporary password stays valid (feature, not done).
 - An access token stays valid for up to 15 minutes after a logout or a deactivation of another session; requests check the account on every call, so a deactivated user is stopped at once.
 - PHASE_PROMPTS.md (named in the original template) is not in the repo.

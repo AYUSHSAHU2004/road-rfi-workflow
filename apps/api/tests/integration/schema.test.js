@@ -288,6 +288,7 @@ describe('resetDb', () => {
 
 describe('migrations', () => {
   test('go down to zero and back up', async () => {
+    await resetDb();
     expect(await listTables()).toEqual(TABLES);
 
     await db.migrate.rollback(undefined, true);

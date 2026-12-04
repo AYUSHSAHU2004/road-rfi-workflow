@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "node scripts/dev.js",
     "test": "npm run test --workspaces",
-    "test:coverage": "npm run test:coverage -w @rfi/shared",
+    "test:coverage": "npm run test:coverage --workspaces",
     "test:panel": "npm run test:panel -w @rfi/api",
     "test:e2e": "npm run test:e2e -w @rfi/api",
     "lint": "eslint .",

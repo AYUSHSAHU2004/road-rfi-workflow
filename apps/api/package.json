@@ -9,8 +9,9 @@
     "migrate": "knex migrate:latest",
     "seed": "node src/db/seed.js",
     "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js",
-    "test:panel": "node --no-warnings --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config jest.integration.config.js panelScenario",
-    "test:e2e": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config jest.integration.config.js"
+    "test:panel": "node --no-warnings --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config jest.integration.config.js --reporters=summary tests/integration/panelScenario.e2e.test.js",
+    "test:e2e": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config jest.integration.config.js",
+    "test:coverage": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config jest.coverage.config.js --coverage"
   },
   "dependencies": {
     "@rfi/shared": "*",

@@ -41,68 +41,76 @@ describe('waitForDatabase', () => {
 
 describe('createShutdown', () => {
   let server;
+  let release;
 
-  /** A server whose /slow answer takes a while. */
+  /** A server whose requests wait until the test releases them; tells when one has arrived. */
   async function startServer() {
-    server = createServer((req, res) => {
-      setTimeout(() => res.end('done'), req.url === '/slow' ? 200 : 0);
+    const released = new Promise((resolve) => {
+      release = resolve;
+    });
+    let arrived;
+    const hasArrived = new Promise((resolve) => {
+      arrived = resolve;
+    });
+    server = createServer(async (req, res) => {
+      arrived();
+      await released;
+      res.end('done');
     });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
-    return server.address().port;
+    return { port: server.address().port, hasArrived };
   }
 
-  const get = (port, path) =>
+  const get = (port) =>
     new Promise((resolve, reject) => {
-      request({ host: '127.0.0.1', port, path }, (res) => {
+      request({ host: '127.0.0.1', port, path: '/' }, (res) => {
         let body = '';
         res.on('data', (chunk) => {
           body += chunk;
         });
-        res.on('end', () => resolve({ status: res.statusCode, body }));
+        res.on('end', () => resolve(body));
       })
         .on('error', reject)
         .end();
     });
 
-  afterEach(() => server?.close());
-
-  test('lets a request in progress finish, then closes the pool and exits with 0', async () => {
-    const port = await startServer();
-    const events = [];
-    const db = { destroy: jest.fn(async () => events.push('pool closed')) };
-    const exited = new Promise((resolve) => {
-      const shutdown = createShutdown({
-        server,
-        db,
-        logger: fakeLogger(),
-        exit: (code) => resolve(code),
-      });
-      const slow = get(port, '/slow').then((res) => events.push(`answered ${res.body}`));
-      setTimeout(() => shutdown('SIGTERM'), 50);
-      return slow;
-    });
-
-    expect(await exited).toBe(0);
-    expect(events).toEqual(['answered done', 'pool closed']);
-    await expect(get(port, '/')).rejects.toThrow();
+  afterEach(() => {
+    release?.();
+    server?.close();
   });
 
-  test('exits with 1 when requests take longer than the time limit', async () => {
-    const port = await startServer();
+  test('lets a request in progress finish, then closes the pool and exits with 0', async () => {
+    const { port, hasArrived } = await startServer();
+    const events = [];
+    const db = { destroy: jest.fn(async () => events.push('pool closed')) };
+    const answer = get(port).then((body) => events.push(`answered ${body}`));
+    await hasArrived;
+
+    const exited = new Promise((resolve) => {
+      createShutdown({ server, db, logger: fakeLogger(), exit: resolve })('SIGTERM');
+    });
+    await expect(get(port)).rejects.toThrow();
+    expect(db.destroy).not.toHaveBeenCalled();
+
+    release();
+    await answer;
+    expect(await exited).toBe(0);
+    expect(events).toEqual(['answered done', 'pool closed']);
+  });
+
+  test('exits with 1 when a request takes longer than the time limit', async () => {
+    const { port, hasArrived } = await startServer();
+    get(port).catch(() => {});
+    await hasArrived;
     const logger = fakeLogger();
+    const db = { destroy: jest.fn() };
+
     const code = await new Promise((resolve) => {
-      const shutdown = createShutdown({
-        server,
-        db: { destroy: jest.fn() },
-        logger,
-        exit: resolve,
-        timeoutMs: 20,
-      });
-      get(port, '/slow').catch(() => {});
-      setTimeout(() => shutdown('SIGTERM'), 20);
+      createShutdown({ server, db, logger, exit: resolve, timeoutMs: 10 })('SIGTERM');
     });
     expect(code).toBe(1);
     expect(logger.fatal).toHaveBeenCalledWith('Shutdown timed out');
+    expect(db.destroy).not.toHaveBeenCalled();
   });
 });

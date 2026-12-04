@@ -55,6 +55,16 @@ describe('header and details', () => {
     renderApp('/rfis/42');
     expect(await screen.findByText('RFI not found')).toBeInTheDocument();
   });
+
+  test('a server error is shown as it is, not as "not found"', async () => {
+    mockApi({
+      ...answersFor(makeRfi()),
+      'GET /rfis/42': refusal(500, 'INTERNAL_ERROR', 'Try later'),
+    });
+    renderApp('/rfis/42');
+    expect(await screen.findByText('Try later')).toBeInTheDocument();
+    expect(screen.queryByText('RFI not found')).not.toBeInTheDocument();
+  });
 });
 
 describe('actions', () => {

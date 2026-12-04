@@ -28,15 +28,16 @@ async function countRows() {
   return Object.fromEntries(tables.map((table, i) => [table, counts[i].count]));
 }
 
-beforeAll(resetDb);
 afterAll(closeDb);
 
+// Each block starts from its own database, so the tests do not depend on their order.
 describe('seedDatabase', () => {
+  beforeEach(resetDb);
+
   test('leaves nothing behind when a seed fails', async () => {
     await db('layers').insert({ code: 'EMB', name: 'In the way', seq: 1 });
     await expect(seedDatabase(db)).rejects.toThrow('layers_code_unique');
     expect(await countRows()).toMatchObject({ users: 0, companies: 0, packages: 0 });
-    await db('layers').del();
   });
 
   test('gives the same result when it runs twice, also through "knex seed:run"', async () => {
@@ -62,6 +63,8 @@ describe('seeded data', () => {
   const kmDone = (pkg, layer) => totalLength(approvedRanges(pkg, layer)) / 1000;
 
   beforeAll(async () => {
+    await resetDb();
+    await seedDatabase(db);
     rfis = await loadRfis();
   });
 

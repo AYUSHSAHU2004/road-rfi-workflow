@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { useTestClock } from '../setup.js';
 import { tokenStore } from '../../src/api/tokenStore.js';
 import { currentPath, jsonResponse, makeUser, mockApi, renderApp } from '../helpers/renderApp.jsx';
 import { answersFor, makeDraft, makeRfi } from '../helpers/rfis.js';
@@ -138,14 +139,16 @@ test.each([
   ['the link of the page', () => fireEvent.click(screen.getByRole('link', { name: 'My RFIs' }))],
 ])('%s clears the filters and their inputs', async (_name, clear) => {
   const { fetchMock } = await openList('/rfis?pkg=PKG-1&q=0042&from=10%2B000&status=DRAFT');
+  // Timers under the test's control: run past the delay of the search (300 ms) without waiting.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: Date.now() });
   clear();
+  await act(() => vi.advanceTimersByTimeAsync(400));
+  useTestClock(new Date());
+
   await waitFor(() => expect(screen.getByLabelText('RFI number')).toHaveValue(''));
   expect(screen.getByLabelText('From')).toHaveValue('');
+  // An old search text did not come back after the delay.
   await waitFor(() => expect(currentPath()).toBe('/rfis?pkg=PKG-1'));
-
-  // Longer than the delay of the search: an old text must not come back.
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  expect(currentPath()).toBe('/rfis?pkg=PKG-1');
   expect(lastQuery(fetchMock)).toEqual({ packageId: '1', page: '1', sort: 'action_needed:desc' });
 });
 
